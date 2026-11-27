@@ -23,6 +23,7 @@ my $all_vdj;
 my $archive_name;
 my $version;
 my $no_exec;
+my $force;
 
 GetOptions(
 	'project=s'				=> \$projectName,
@@ -33,6 +34,7 @@ GetOptions(
 	'out|archive_name=s'	=> \$archive_name,
 	'version=s'				=> \$version,
 	'no_exec'				=> \$no_exec,
+	'force'					=> \$force,
 ) || confess("Error in command line arguments\n");
 
 die("--project argument is mandatory") unless ($projectName);
@@ -41,6 +43,7 @@ my $buffer = GBuffer->new();
 my $project = $buffer->newProject( -name => $projectName , -version => $version);
 my $patients = $project->getPatients($patients_name);
 @$patients = sort {$a->name cmp $b->name} @$patients;
+my @patient_names = map {$_->name} @$patients;
 my $run = $project->getRun();
 my $type = $run->infosRun->{method};
 $multi = 1 if (grep {$_->getSampleProfile =~ /flex$/} @$patients);
@@ -59,6 +62,16 @@ else {
 	$archive_name = "$projectName.tar.gz";
 }
 
+if (-e $dir.$archive_name and !$no_exec) {
+	if ($force) {
+		unlink $archive_name;
+	}
+	else {
+		system("ls -lh $dir$archive_name");	
+		die("archive '$archive_name' already exists") unless (prompt("archive '$dir$archive_name' already exists. Overwrite ?  (y/n) ", -yes_no));
+	}
+}
+
 my $tar_cmd = "cd $dir && tar -cvzf $archive_name ";
 if ($type eq 'spatial') {
 	$tar_cmd .= join(' ',map {$_->name} @$patients).' ';
@@ -73,9 +86,10 @@ elsif ($multi) {
 else {
 	$tar_cmd .= "*/web_summary.html ";
 	$tar_cmd .= "*/cloupe.cloupe */*_bc_matrix.h5 " if (grep (! /vdj|atac/i, @groups));
-	$tar_cmd .= "*VDJ*/* " if ($all_vdj and grep (/vdj/i, @groups));
-	$tar_cmd .= "*/vloupe.vloupe " if (grep (/vdj/i, @groups) and not $all_vdj);
-	$tar_cmd .= "*/possorted_bam.bam* " if ($create_bam and $create_bam ne 'false');
+	$tar_cmd .= "*VDJ*/* " if ($all_vdj and grep (/vdj/i, @groups) and grep (/VDJ/, @patient_names));
+	$tar_cmd .= "*vdj*/* " if ($all_vdj and grep (/vdj/i, @groups) and grep (/vdj/, @patient_names));
+	$tar_cmd .= "*/vloupe.vloupe */all_contig_annotations.* */clonotypes.csv */consensus_annotations.csv */filtered_contig_annotations.csv */vloupe.vloupe " if (grep (/vdj/i, @groups) and not $all_vdj);
+	$tar_cmd .= "*/possorted_*bam.bam* " if ($create_bam and $create_bam ne 'false');
 	$tar_cmd .= "*/fragments.tsv.gz* */peak_annotation.tsv */singlecell.csv " if (grep {/ATAC/i} @groups);
 	# scRNAseq: GEX (+ADT): cloupe.cloupe, web_summary.html, filtered and raw_feature_bc_matrix
 	#			VDJ: vloupe.vloupe, web_summary.html
@@ -83,10 +97,6 @@ else {
 }
 
 warn $tar_cmd;
-if (-e $dir.$archive_name and !$no_exec) {
-	system("ls -lh $dir$archive_name");	
-	die("archive '$archive_name' already exists") unless (prompt("archive '$dir$archive_name' already exists. Overwrite ?  (y/n) ", -yes_no));
-}
 unless ($no_exec){
 	my $exit = system ($tar_cmd);
 	die("Error while making the archive") if ($exit or ! -e $dir.$archive_name);

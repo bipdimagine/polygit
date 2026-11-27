@@ -50,11 +50,12 @@ my $no_exec;
 my $aggr_name;
 my $choose_exec;
 my $choose_transcriptome;
-my $chemistry;
+my $force_chem;
+my $probe_set;
 my $create_bam;
 my $multi_meth;
-my $cpu = 20;
-$cpu = 64 if (`hostname` =~ /^master/);
+my $cpu = 40;
+$cpu = 128 if (`hostname` =~ /^master/);
 my $force;
 my $project_version;
 my $help;
@@ -71,7 +72,8 @@ GetOptions(
 	'aggr_name=s'									=> \$aggr_name,
 	'choose_exec|choose_version|version'			=> \$choose_exec,
 	'choose_transcriptome|choose_reference'			=> \$choose_transcriptome,
-	'chemistry=s'									=> \$chemistry,
+	'chemistry=s'									=> \$force_chem,
+	'probe_set=s'									=> \$probe_set,
 	'cpu=i'											=> \$cpu,
 	'force'											=> \$force,
 	'no_exec'										=> \$no_exec,
@@ -100,24 +102,25 @@ die ("Patient names can only contain letters, numbers, hyphens and underscores. 
 unless ($project->isSomatic) {
 	my $warn = "Project $projectName is not in somatic mode. "
 		."Activate somatic mode and check that the groups have been filled in, so that they can be taken into account in the analysis.";
-#	die ($warn) if (grep{/@steps/} ('count', 'aggr'));
-	die ($warn);
+	die ($warn); #if (grep{/@steps/} ('count', 'aggr'));
 }
 my @groups = map {$_->somatic_group} @$patients;
 die("Check that the groups are not empty and correctly filled. Accepted groups are exp, nuclei, adt, vdj") 
 	unless (grep{/^(exp|nuclei|adt|vdj)$/i} @groups);
 
 # Warn PolyProject
-warn (qq{l
+my $tb1 = Text::Table->new( ('Patient', 'Family', 'Group', 'BC', 'BC2') ) ;
+$tb1->load([qw(sample_name	sample_pool	exp/adt/vdj	SI-XX-XXX	A-B01)]);
+my $tb2 = Text::Table->new( ('Patient', 'Family', 'Group', 'BC', 'BC2') ) ;
+my @rows = map{ [$_->name, $_->family, $_->somatic_group, $_->barcode, $_->barcode2] } sort {$a->family cmp $b->family || $a->name cmp $b->name} @$patients;
+$tb2->load(@rows);
+print qq{
 Les échantillons doivent être rentrés dans PolyProject comme suit:
-Patient	Family	Group	BC	BC2
-sample_name	sample_pool	exp/adt/vdj	SI-XX-XXX	BC001
+$tb1
 
 Pour ce projet $projectName:
-Patient	Family	Group	BC	BC2
-} . join("\n", map{$_->name."\t".$_->family."\t".$_->somatic_group."\t".$_->barcode."\t".$_->barcode2} sort {$a->family cmp $b->family || $a->name cmp $b->name} @$patients)."\n");
-#my %families = map {%families{$_->family} ++} @$patients;
-#if (grep {/vdj|adt/} keys %families or min values %families <= 1) {
+$tb2
+};
 if (grep {/vdj|adt/} map {$_->family()} @$patients) {
 	die("\nbye") unless (prompt("Are you sure the family/pool names are correctly filled ? ", -yes_no));
 }
@@ -128,14 +131,17 @@ print("\n");
 
 # Steps
 @steps = split(/,/, join(',',@steps));
-my $list_steps = ['dragen_demultiplex', 'teleport', 'count', 'aggr', 'tar', 'cp', 'cp_web_summary', 'all'];
-#my @correct_steps = grep{/@steps/} @$list_steps;
-#undef @steps if (@steps and scalar @correct_steps == 0);
+my $allowed_steps = ['dragen_demultiplex', 'teleport', 'count', 'aggr', 'tar', 'cp', 'cp_web_summary', 'all'];
+my @invalid_steps;
+foreach my $step (@steps) {
+	push (@invalid_steps, $step) unless (grep {/^$step$/i} @$allowed_steps);
+}
+die("Invalid steps: ".join(', ', @invalid_steps)."\nAllowed steps are ".join(', ', @$allowed_steps)) if (scalar @invalid_steps);
 unless (@steps) {
 	my %Menu_1 = (
 		Item_1 => {
 			Text   => "]Convey[",
-			Convey => $list_steps,
+			Convey => $allowed_steps,
 		},
 		Select => 'Many',
 		Banner => "   Select steps:"
@@ -144,16 +150,6 @@ unless (@steps) {
 	die if ( @steps eq ']quit[' );
 }
 warn 'steps='.join(',',@steps);
-
-# Multi method
-if (grep(/^count$/i, @steps)) {
-	my @multi_meth_availables = qw{5P_singleplex flex_multiplex flex_singleplex ocm hash};
-	unless (grep{/^$multi_meth$/} @multi_meth_availables) {
-		$multi_meth = prompt("Choose a sample multiplexing method for project $projectName \"".$project->description.'":',
-				-menu=>\@multi_meth_availables);
-	}
-	warn 'multi method: '.$multi_meth;
-}
 
 
 my $run = $project->getRun();
@@ -179,7 +175,6 @@ if ($choose_exec) {
 	confess("'$exec' is not an executable") unless (-x $exec);
 }
 warn $exec;
-
 qx/$exec --version/ =~ /^(?:cell|space)ranger-?(?:arc|atac)? ((?:(?:cell|space)ranger-?(?:arc|atac)?-)?(\d+\.\d+\.\d+))$/
 	|| qx/realpath \$(which $exec)/ =~ /((?:cell|space)ranger-?(?:arc|atac)?-(\d+\.\d+\.\d+))/
 	|| confess("Error determining the version");
@@ -189,15 +184,14 @@ warn 'version: '.$version;
 warn 'version nb: '.$version_nb;
 
 
-#my $dir = $project->getProjectRootPath();
 my $dir = $project->getCountingDir('cellranger');
 $dir = $project->getCountingDir('spaceranger') if ($type eq 'spatial');
 warn $dir;
 
-
+# Hash pool
 my $hfamily;
 my $prog;
-foreach my $patient (@{$patients}) {
+foreach my $patient (@$patients) {
 	my $hpatient;
 	$hpatient->{name}= $patient->name();
 	$hpatient->{group}= $patient->somatic_group();
@@ -209,6 +203,31 @@ foreach my $patient (@{$patients}) {
 	$prog = $patient->alignmentMethod();
 }
 
+# Chemistry
+my $chem;
+map {$chem->{$_->getChemistry} ++} @$patients;
+confess("More than one chemistry. Run separately.\n".Dumper $chem) if (scalar keys %$chem > 1);
+($chem) = keys %$chem if (scalar keys %$chem == 1);
+warn "Chemistry: $chem";
+
+
+# Multi method
+if (grep(/^count$/i, @steps)) {
+	my @multi_meth_availables = qw{5P_singleplex flex_multiplex flex_singleplex ocm hash};
+	unless ($multi_meth and grep{/^$multi_meth$/} @multi_meth_availables) {
+		# flex singlepex chemistry = SFRP
+		# flex multiplex chemistry = MFRP ou Flex
+		# singleplex 5' ou 3' : SC3P ou SC5P
+		# ocm =~ OCM
+		$multi_meth = 'flex_multiplex' if (grep {/^(MFRP|Flex)/} $chem);
+		$multi_meth = 'flex_singleplex' if (grep {/^SFRP/} $chem);
+		$multi_meth = '5P_singleplex' if (grep {/^SC[35]P/} $chem);
+		$multi_meth = 'ocm' if (grep {/OCM/} $chem);
+		$multi_meth = prompt("Choose a sample multiplexing method for project $projectName \"".$project->description.'":',
+				-menu=>\@multi_meth_availables) unless ($multi_meth);
+	}
+	warn 'multi method: '.$multi_meth;
+}
 
 
 #------------------------------
@@ -312,19 +331,29 @@ if (grep(/count|^all$/i, @steps)){
 	warn "create-bam=$create_bam";
 	
 	# Check chemistry if option provided
-	 if ($chemistry) {
- 		warn "chemistry=$chemistry";
-		my @chemistries = qw/auto threeprime fiveprime 
-		SC3Pv1 SC3Pv2 SC3Pv3 SC3Pv3-polyA SC3Pv4 SC3Pv4-polyA SC3Pv3HT SC3Pv3HT-polyA SC-FB SC3Pv3-polyA-OCM SC3Pv3-CS1-OCM SC3Pv4-polyA-OCM SC3Pv4-CS1-OCM 
-		SC5P-PE SC5P-PE-v3 SC5P-R2 SC5P-R2-v3 SC5PHT SC5P-R1-OCM-v3 SC5P-R2-OCM SC5P-R2-OCM-v3 SC5P-PE-OCM-v3 SCVDJ-v3-OCM SCVDJ-R2-OCM-v3/;
-		die ("Chemistry option '$chemistry' not valid, should be one of: ". join(', ', @chemistries)) unless (grep { $_ eq $chemistry } @chemistries);
+	 if ($force_chem) {
+ 		warn "chemistry=$chem";
+		my @allowed_chemistries = qw/auto threeprime fiveprime 
+		SC3Pv1 SC3Pv2 SC3Pv3 SC3Pv3-polyA SC3Pv4 SC3Pv4-polyA SC3Pv3HT SC3Pv3HT-polyA SC-FB SC3Pv4-polyA-OCM SC3Pv4-CS1-OCM 
+		SC5P-PE SC5P-PE-v3 SC5P-R2 SC5P-R2-v3 SC5PHT SC5P-R1-OCM-v3 SC5P-R2-OCM SC5P-R2-OCM-v3 SC5P-PE-OCM-v3 SCVDJ-v3-OCM SCVDJ-R2-OCM-v3
+		SFRP
+		MFRP MFRP-R1 MFRP-RNA MFRP-Ab MFRP-Ab-R2pos50 MFRP-RNA-R1 MFRP-Ab-R1 Flex-v2-R1 Flex-v2-RNA-R2 Flex-v2-Ab-R2:45 Flex-v2-Ab-R2:64 Flex-v2-CRISPR-R2:1
+		ARC-v1/;
+		foreach my $patient (@$patients) {
+			my $pname = $patient->name;
+			my $chem = $patient->getChemistry;
+			die ("No chemistry for patient $pname. Fill in the chemistry filed in PolyProject.") unless ($chem);
+			die ("Chemistry '$chem' not valid for patient $pname.\n Allowed chemistries: ". join(', ', @allowed_chemistries)) unless (grep { $_ eq $chem } @allowed_chemistries);
+		}
 	 }
 	
+	my $index = $project->getGenomeIndex($prog);
+
 	# Vérifie qu'il n'y ait pas de patient associé oublié
 	my @pat_to_add;
 	my %patients_id = map {$_->id => 1} @$patients;
 	my %pat_to_add_id;
-	foreach my $patient (@{$patients}) {
+	foreach my $patient (@$patients) {
 	    my $pname = $patient->name;
 	    my $pfam = $patient->family;
 	    my @oublis = grep {
@@ -352,39 +381,37 @@ if (grep(/count|^all$/i, @steps)){
 #	warn Dumper([map {$_->name} @$patients]);
 	
 	# Vérifie que les fastq sont bien nommés
-#	foreach my $patient (@{$patients}) {
-#		my $pname = $patient->name;
-#		# todo: for flex multiplex
-#		$pname = $patient->family if ($multi_meth =~ /^flex/);
-#		warn 'fastq name: '.$pname;
-#		my $fastq_files = $patient->fastqFiles();
-#		my @fastq_files = map {values %$_} @$fastq_files;
-#		confess ("Fastq file names (sample $pname) must follow the following naming convention: [Sample Name]_S1_L00[Lane Number]_[Read Type]_001.fastq.gz"
-#			 ."\n".Dumper \@fastq_files)
-#			unless (scalar (grep {/$pname\_S\d*_L\d{3}_[IR][123]_\d{3,}\.fastq\.gz$/} @fastq_files) == scalar @fastq_files);
-#	}
-#	
-#	foreach my $patient (@{$patients}) {
-#	    my $pname = $patient->name;
-#	    # todo: for flex multiplex
-##	    $pname = $patient->family if ($multi_meth =~ /^flex/);
-#	
+	foreach my $patient (@$patients) {
+		my $name = $patient->name;
+		my $poolName = $patient->family;# if ($multi_meth =~ /^flex/);
+		my $bc = $patient->barcode;
+		my $fastq_files = $patient->fastqFiles();
+		my @fastq_files = map {values %$_} @$fastq_files;
+		$fastq_files[0] =~ /(?:^|\/)($poolName|$bc|$name).*\.fastq\.gz$/ || confess ("Can't determine sample id in fastq name\n".$fastq_files[0]);
+		my $id = $1;
+		#$hfamily->{$bc}->[0]->{fastq_id} = $id;
+		confess ("Fastq file names (sample $name) must follow the following naming convention: [Sample ID]_S1_L00[Lane Number]_[Read Type]_001.fastq.gz"
+			 ."\nwith Sample ID = sample name or barcode\nFound: ".Dumper \@fastq_files)
+			unless ($id and scalar (grep {/${id}_S\d*_L\d{3}_[IR][123]_\d{3,}\.fastq\.gz$/} @fastq_files) == scalar @fastq_files);
+	}
+	
+#	foreach my $patient (@$patients) {
+#	    my $name = $patient->name;
+#	    my $poolName = $patient->family;
 #	    # Identifiants candidats pour un sample poolé (poolName et/ou barcode)
-#	    my @candidates = grep { defined && length } ($patient->poolName, $patient->barcode, $patient->name);
-#	    warn 'fastq name: '.$pname;
+#	    my @candidates = grep { defined && length } ($poolName, $patient->barcode, $name);
+#	    #warn 'fastq name: '.$pname;
 #	    my $fastq_files = $patient->fastqFiles();
 #	    my @fastq_files = map {values %$_} @$fastq_files;
-#	
 #	    my $matched_id;
 #	    for my $id (@candidates) {
-#	        my $n_match = scalar grep {/^\Q$id\E_S\d*_L\d{3}_[IR][123]_\d{3,}\.fastq\.gz$/} @fastq_files;
+#	        my $n_match = scalar grep {/${id}_S\d*_L\d{3}_[IR][123]_\d{3,}\.fastq\.gz$/} @fastq_files;
 #	        if ($n_match == scalar @fastq_files) {
 #	            $matched_id = $id;
 #	            last;
 #	        }
 #	    }
-#	
-#	    confess ("Fastq file names (sample $pname) must follow the following naming convention: [Sample Name or Pool Name]_S1_L00[Lane Number]_[Read Type]_001.fastq.gz"
+#	    confess ("Fastq file names (sample $name) must follow the following naming convention: [Sample Name or Pool Name]_S1_L00[Lane Number]_[Read Type]_001.fastq.gz"
 #	             ."\n".Dumper \@fastq_files)
 #	        unless defined $matched_id;
 #	}
@@ -401,35 +428,45 @@ if (grep(/count|^all$/i, @steps)){
 
 	
 	# Choose the probe set
-	my $probe_set_dir = "/data-bipd/data-pure/software/distrib/$exec/$exec-$version_nb/probe_sets/";
-	$probe_set_dir = $exec =~ s/(cell|space)ranger(-(arc|atac))?$/probe_sets\//r unless (-e $probe_set_dir);
-	my $probe_set;
-	my $index = $project->getGenomeIndex($prog);
-	my $htranscriptome;
-	if ($multi_meth =~ /^flex/) {
-		opendir(my $dh, $probe_set_dir) || die "Can't opendir '$probe_set_dir': $!";
-		my @probe_sets = grep {-f $probe_set_dir.$_ && /^Chromium_\w*_Transcriptome_Probe_Set_v.*\.csv$/} readdir($dh);
-		closedir ($dh);
-		confess("No probe set found in $probe_set_dir") unless (scalar @probe_sets);
-		
-		my @sets;
-		if ($project->getVersion() =~ /^HG38/) {
-			@sets = grep{/^Chromium_Human_Transcriptome_Probe_Set_v[.0-9]*_GRCh38/} @probe_sets;
-		}
-		elsif ($project->getVersion() =~ /^MM38/) {
-			@sets = grep{/^Chromium_Mouse_Transcriptome_Probe_Set_v[.0-9]*_mm10/} @probe_sets;
+	unless($probe_set and -f $probe_set) {
+		my $probe_set_dir = "/software/distrib/$exec/$exec-$version_nb/probe_sets/";
+		$probe_set_dir = "/data-bipd/data-pure/software/distrib/$exec/$exec-$version_nb/probe_sets/" if ($buffer->biocluster);
+		$probe_set_dir = $exec =~ s/(cell|space)ranger(-(arc|atac))?$/probe_sets\//r unless (-e $probe_set_dir);
+		my $htranscriptome;
+		if ($multi_meth =~ /^flex/) {
+			opendir(my $dh, $probe_set_dir) || die "Can't opendir '$probe_set_dir': $!";
+			my @probe_sets = grep {-f $probe_set_dir.$_ && /^Chromium_\w*_Transcriptome_Probe_Set_v.*\.csv$/} readdir($dh);
+			closedir ($dh);
+			confess("No probe set found in $probe_set_dir") unless (scalar @probe_sets);
 			
+			my @sets;
+			if ($project->getVersion() =~ /^HG38/) {
+				@sets = grep{/^Chromium_Human_Transcriptome_Probe_Set_v[.0-9]*_GRCh38/} @probe_sets;
+			}
+			elsif ($project->getVersion() =~ /^MM38/) {
+				@sets = grep{/^Chromium_Mouse_Transcriptome_Probe_Set_v[.0-9]*_mm10/} @probe_sets;
+				
+			}
+			elsif ($project->getVersion() =~ /^MM39/) {
+				@sets = grep{/^Chromium_Mouse_Transcriptome_Probe_Set_v[.0-9]*_GRCm39/} @probe_sets;
+			}
+			else {
+				die("No probe set for release ".$project->getVersion().'. See https://www.10xgenomics.com/support/software/cell-ranger/downloads');
+			}
+			if (scalar @sets > 1) {
+				if ($chem =~ /^MFRP/) { # v1
+					@sets = grep{/Transcriptome_Probe_Set_v1/} @sets;
+				}
+				elsif ($chem =~ /^Flex-v2/) {
+					@sets = grep{/Transcriptome_Probe_Set_v2/} @sets;
+				}
+			}
+			confess("No probe set found for release ".$project->getVersion()." in $probe_set_dir") unless (scalar @sets);
+			$probe_set = $probe_set_dir.$sets[0] if (scalar @sets == 1);
+			$probe_set = $probe_set_dir.prompt("Choose a probe set for project ".$projectName.' (Check the kit version used):', -menu=>\@sets) unless (scalar @sets == 1);
+			die("No probe set '$probe_set'") unless (-f $probe_set);
 		}
-		elsif ($project->getVersion() =~ /^MM39/) {
-			@sets = grep{/^Chromium_Mouse_Transcriptome_Probe_Set_v[.0-9]*_GRCm39/} @probe_sets;
-		}
-		else {
-			die("No probe set for release ".$project->getVersion().'. See https://www.10xgenomics.com/support/software/cell-ranger/downloads');
-		}
-		confess("No probe set found for release ".$project->getVersion()." in $probe_set_dir") unless (scalar @sets);
-		$probe_set = $probe_set_dir.$sets[0] if (scalar @sets == 1);
-		$probe_set = $probe_set_dir.prompt("Choose a probe set for project ".$projectName.':', -menu=>\@sets);
-		die("No probe set '$probe_set'") unless (-f $probe_set);
+		warn "Probe Set: $probe_set";
 	}
 	
 	
@@ -456,11 +493,11 @@ if (grep(/count|^all$/i, @steps)){
 	confess("All done ! If you want to rerun samples, use -force") unless (scalar @$patients);
 	
 	# Vérifie qu'il n'y ait pas déjà un répertoire patient dans le $tmp
-	foreach my $patient (@$patients) {
-		my $pname = $patient->name;
-		my $pool = $patient->family;
-		my $group = $patient->somatic_group;
-		next if ($group =~ /adt/i);
+	foreach my $bc (keys(%$hfamily)) {
+		my @pat = @{$hfamily->{$bc}};
+		my $pool = $pat[0]->{pool};
+		my $group = $pat[0]->{group};
+		#next if ($group =~ /adt/i);
 		if (-d $tmp.$pool) {
 			die("'$tmp$pool/' already exists") unless(prompt("'$tmp$pool/' already exists. Continue ? ",-yes_no, -1));
 		}
@@ -489,13 +526,11 @@ if (grep(/count|^all$/i, @steps)){
 		            grep { /^($poolName|$bc|$name).*\.fastq\.gz$/ }
 		            readdir($dh);
 		closedir($dh);
-		$fastq[0] =~ /^($poolName|$bc|$name).*\.fastq\.gz$/;
+		$fastq[0] =~ /^($poolName|$bc|$name).*\.fastq\.gz$/ || confess ("Can't determine sample id in fastq name");
 		my $fastq_id = $1;
-#		my $cmd_multi = "cp -u ".join(' ', map { $seq_dir.$_} @fastq )." $tmp_fastq && ";# unless ($multi_meth eq '5P_singleplex');
-		my $cmd_multi = "cp $seq_dir$fastq_id*.fastq.gz $tmp_fastq && ";# unless ($multi_meth eq '5P_singleplex');
-#		$cmd_multi = "cp -u $seq_dir$poolName*.fastq.gz $seq_dir".$adt_flex[0]->{pool}."*.fastq.gz $tmp_fastq && " if ($multi_meth ne '5P_singleplex' and scalar @adt_flex);
-#		$cmd_multi = "cp -u ".join(' ', map{$seq_dir.$_->{name}.'*.fastq.gz'} @pat)." $tmp_fastq && " if ($multi_meth eq '5P_singleplex');
+		my $cmd_multi = "rsync $seq_dir$fastq_id*.fastq.gz $tmp_fastq && ";# unless ($multi_meth eq '5P_singleplex');
 		
+		# Config csv
 		my $config_csv = "$dir$poolName.csv";
 		open (CSV,">$config_csv") or confess ("Can't open '$config_csv': $@");
 		print CSV "[gene-expression]\n";
@@ -506,7 +541,7 @@ if (grep(/count|^all$/i, @steps)){
 		print CSV "reference,".$transcriptome."\n";# unless ($multi_meth =~ /^flex/);
 		print CSV "probe-set,".$probe_set."\n" if ($multi_meth =~ /^flex/);
 		print CSV "create-bam,$create_bam\n";
-		print CSV "chemistry,$chemistry\n" if ($chemistry);
+		print CSV "chemistry,$chem\n" if ($force_chem);
 		print CSV "\n";
 		print CSV "[libraries]\n";
 		print CSV "fastq_id,fastqs,feature_types\n";
@@ -541,7 +576,7 @@ if (grep(/count|^all$/i, @steps)){
 			print CSV "sample_id,probe_barcode_ids\n" if ($multi_meth =~ 'flex');
 			print CSV "sample_id,ocm_barcode_ids\n" if ($multi_meth eq 'ocm');
 			print CSV "sample_id,hashtag_ids\n" if ($multi_meth eq 'hastag');
-			foreach my $p (sort { $a->{name} cmp $b->{name} } @pat){
+			foreach my $p (sort { $a->{bc2} cmp $b->{bc2} } @pat){
 				my $pname = $p->{name};
 				confess ("$pname missing BC2") unless ($p->{bc2});
 				print CSV $pname.','.$p->{bc2}."\n";
@@ -560,7 +595,7 @@ if (grep(/count|^all$/i, @steps)){
 			}
 		}
 		$cmd_multi .= "cd $tmp && $cmd_cellranger";
-		$cmd_multi .= "&& mkdir $dir$poolName --mode 775 && cp -r $tmp$poolName/outs/per_sample_outs/* $tmp$poolName/outs/qc_report.html $tmp$poolName/outs/config.csv $tmp$poolName/_versions $tmp$poolName/_cmdline $tmp$poolName/outs/config.csv $dir$poolName/ ";
+		$cmd_multi .= "&& mkdir $dir$poolName --mode 775 && rsync -r $tmp$poolName/outs/per_sample_outs/* $tmp$poolName/outs/qc_report.html $tmp$poolName/outs/config.csv $tmp$poolName/_versions $tmp$poolName/_cmdline $tmp$poolName/outs/config.csv $dir$poolName/ ";
 		print JOBS $cmd_multi."\n";
 	}
 	close JOBS;
@@ -644,7 +679,7 @@ if (grep(/^cp(_web_summar(y|ies))?$|^all$/i, @steps)){
 #------------------------------
 # ARCHIVE / TAR
 #------------------------------
-if (grep(/tar|archive|^all$/i, @steps)){
+if (grep(/^tar|^archive|^all$/i, @steps)){
 	my $cmd_tar = "$Bin/cellranger_tar.pl -multi -project=$projectName ";
 	$cmd_tar .= "-patients=$patients_name " if ($patients_name);
 	$cmd_tar .= "-create_bam " if ($create_bam and $create_bam ne 'false');
@@ -657,7 +692,7 @@ if (grep(/tar|archive|^all$/i, @steps)){
 #------------------------------
 # Velocyto
 #------------------------------
-if (grep(/velocyto/, @steps)) {
+if (grep(/^velocyto$/i, @steps)) {
 	my $cmd_velocyto = "$Bin/velocyto.pl -multi -project=$projectName ";
 	$cmd_velocyto .= "-patients=$patients_name " if ($patients_name);
 	$cmd_velocyto .= '-transcriptome='.$htranscriptome->{gex}.' '  if ($choose_transcriptome);
