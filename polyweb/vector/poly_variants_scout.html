@@ -927,6 +927,7 @@
 			    }
 				updateSelectedCount();
 			}
+			
 			function select_all_projects_in_page() {
 				for (i=0; i<list_projects_names.length; i++){
 					var project_name = list_projects_names[i];
@@ -1536,6 +1537,39 @@
 				document.getElementById('span_popup_text').innerHTML = '';
 				document.getElementById('span_popup_text').innerHTML = text;
 				dijit.byId('popup_text').show();
+			}
+			
+			function launch_web_igv_js(project, patients_names, bams_files, locus){
+				patients_names = patients_names.replaceAll(';', ',');
+				var locus2 = locus.replace(':', ';');
+				locus2 = locus2.replace('-', ';');
+				var lTmp = locus2.split(';');
+				var chr = 'chr' + lTmp[0];
+				var start = lTmp[1];
+				var end = start;
+				if (lTmp.length == 3) { end = lTmp[2]; }
+				var list_bams_files = [];
+				if (bams_files.match(/,/)) { list_bams_files = bams_files.split(','); }
+				else if (bams_files.match(/;/)) { list_bams_files = bams_files.split(';'); }
+				else { list_bams_files.push(bams_files); }
+				
+				var i_bam = 0;
+				for (i in list_bams_files ) {
+					var file = list_bams_files[i];
+					if (!(file in previous_bams)){
+						previous_bams[file] = 1;
+						if (i_bam == 0) { displayOneBAMIGV(file); }
+						else { addOneBAMIGV(file); }
+					}
+					else {
+						previous_bams[file] +=1;
+					}
+					i_bam++;
+				}
+				displayInIGVLocus(chr+":"+start+"-"+end);
+				
+				var url_viewer = window.location.origin + "/cgi-bin/polymorphism-cgi/validation_variation/igv_web.pl?position=" + locus + "&project=" + project + "&patients=" + patients_names;
+				var myWindow = window.open(url_viewer,"_blank",""); 
 			}
 	        
 		</script>
