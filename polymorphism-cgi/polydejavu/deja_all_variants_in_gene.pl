@@ -1753,7 +1753,7 @@ sub get_from_duckdb_project_patients_infos {
 	my $h_projects_patients;
 	
 	if ($var->getProject->current_genome_version() eq 'HG38') {
-		$sql .= " WHERE chr38='".$var->getChromosome->id()."' and pos38 BETWEEN ".$find_pos_s." and ".$find_pos_e.";" ;
+		$sql .= " WHERE chr38='".$var->getChromosome->id()."' and pos38 BETWEEN ".$find_pos_s." and ".$find_pos_e."  and project != 0;" ;
 		
 		warn $sql if $debug;
 		
