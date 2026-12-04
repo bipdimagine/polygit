@@ -370,7 +370,7 @@ sub rocks {
 			
 		);
 		#$opts->set_db_log_dir("/dev/null");
-		system("/software/bin/vmtouch  -t ".$self->path_rocks."/*")  if $self->vmtouch;
+		#system("/software/bin/vmtouch  -t ".$self->path_rocks."/*")  if $self->vmtouch;
 		return $self->{rocks};
 	}
 	elsif ( $self->mode eq "w" ) {
@@ -515,9 +515,9 @@ has sereal_encoder => (
 	default => sub {
 		my $self = shift;
 
-#return Sereal::Encoder->new({compress=>Sereal::SRL_ZSTD,compress_threshold=>0});
-		return Sereal::Encoder->new(
-			{ compress => Sereal::SRL_ZSTD, compress_threshold => 0 } );
+	return Sereal::Encoder->new({compress=>Sereal::SRL_ZSTD,compress_threshold=>0});
+	#	return Sereal::Encoder->new(
+	#		{ compress => Sereal::SRL_ZSTD, compress_threshold => 0 } );
 		return 0;
 	},
 );
@@ -530,7 +530,7 @@ has sereal_decoder => (
 		return Sereal::Decoder->new(
 			{ compress => Sereal::SRL_UNCOMPRESSED, compress_threshold => 0 } );
 
-#return Sereal::Decoder->new({compress=>Sereal::SRL_ZSTD,compress_threshold=>0});
+	return Sereal::Decoder->new({compress=>Sereal::SRL_ZSTD,compress_threshold=>0});
 		return 0;
 	},
 );
@@ -540,14 +540,16 @@ sub decode {
 	return unless $value;
 	
 	my $x;
-	eval {
+	#eval {
 	$x = sereal_decode_with_object( $self->sereal_decoder, $value );
 	
-	};
-if ($@){
+	
+#	die();
+	#};
+#if ($@){
 	#warn $value;
-	confess($self->name." ".$self->dir);
-}
+#	confess($self->name." ".$self->dir);
+#}
 return $x;
 }
 sub get_raw {
@@ -634,7 +636,7 @@ sub put_raw {
 sub put {
 	my ( $self, $key, $value ) = @_;
 	confess() unless $self->rocks;
-	confess() unless $key;
+	confess($key."-".$value) unless $key;
 	$self->rocks->put( $key, $self->encode($value) );
 	#$self->_put_index($key) if ($self->is_index);
 }
@@ -728,24 +730,23 @@ sub close {
 	}
 
 	if ( $self->pipeline ) {
+		$self->rocks->compact_range() if $self->{rocks};
+		delete $self->{rocks};
+		$self->{rocks} = undef;
 		my $dir_prod = $self->dir . "/" . $self->name . ".rocksdb";
 		system("mkdir $dir_prod && chmod a+rwx $dir_prod") unless -e $dir_prod;
 		$self->delete_files($dir_prod);
-	
 		system( "rsync -ra --remove-source-files "
 			  . $self->path_rocks
 			  . "/ $dir_prod/ 2>/dev/null " );
 			  die() if $? ne 0;
-			  warn "rsync -ra --remove-source-files "
-			  . $self->path_rocks
-			  . "/ $dir_prod/";
-		system( "rmdir " . $self->path_rocks );
-		die() if $? ne 0;
+		system( " rmdir " . $self->path_rocks );
+		die($self->path_rocks) if $? ne 0;
 		$self->pipeline(undef);
 	}
 	if ( $self->temporary ) {
 		$self->delete_files( $self->path_rocks );
-		system( "rmdir " . $self->path_rocks );
+		system( "sleep(5) && rmdir " . $self->path_rocks );
 
 		$self->temporary(undef);
 	}
@@ -814,9 +815,9 @@ sub return_rocks_id {
 	}
 	
 	
-	die($ref." ".$alt) if $alt =~ /INV/;
+	die($ref." ".$alt) if $alt =~ /INV/i;
 	#die(ref." ".$alt) if $alt =~ /DEL/;s
-	die(ref." ".$alt) if $alt =~ /DUP/;
+	die(ref." ".$alt) if $alt =~ /DUP/i;
 	
 	
 	if ($l1 ==1 && $l2 > 1){
