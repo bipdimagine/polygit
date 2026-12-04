@@ -957,7 +957,7 @@ sub check_variants {
 #	die;
 	
 	$nb_variants_before_filters = scalar(keys %{$h_dv_var_ids});
-	$fork = 10 if $nb_variants_before_filters >= 1000;
+	$fork = 6 if $nb_variants_before_filters >= 1000;
 	print '.!nbRocksIds:'.$nb_variants_before_filters.'!.';
 	
 	print '.use_fork'.$fork.'.';
@@ -1185,8 +1185,7 @@ sub check_variants {
 					$proj_name = $hProjectsIds->{$proj_id};
 				}
 				elsif (not $only_my_projects) {
-					my $b_tmp = new GBuffer;
-					$proj_name = $b_tmp->getQuery->getProjectNameFromId($proj_id);
+					$proj_name = $project_init->buffer->getQuery->getProjectNameFromId($proj_id);
 					$hProjectsIds->{$proj_id} = $proj_name;
 					#warn "\n\n$proj_id -> $proj_name\n";
 				}
