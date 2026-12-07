@@ -1,0 +1,4 @@
+  cache_nodb_rocks: /polymorphism-cgi/cache_nodb/scripts/rocks/
+  pipeline: /polypipeline/scripts/scripts_pipeline/
+  cache_nodb: /polymorphism-cgi/cache_nodb/scripts/
+

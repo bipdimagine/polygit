@@ -1,27 +1,15 @@
-#!/usr/bin/perl
+#!/usr/bin/env perl
 use strict;
 use FindBin qw($RealBin);
 use lib "$RealBin";
 use Data::Dumper;
 use Parallel::ForkManager;
 use Storable qw(store retrieve freeze thaw);
-use IO::Compress::Gzip qw(gzip $GzipError) ;
-use IO::Uncompress::Gunzip qw(gunzip $GunzipError) ;
-use Cwd 'abs_path';
-use Digest::MD5 qw(md5_hex);
 use lib "$RealBin/../../../../../../../GenBo/lib/obj-nodb/";
 use lib "$RealBin/../../../../../../../GenBo/lib/obj-nodb/packages";
-use List::MoreUtils qw{ natatime };
-use String::ProgressBar;
-use POSIX qw(strftime);
-use JSON;
-use Compress::Snappy;
 use Getopt::Long;
 use Carp;
 use GBuffer;
-use DBI;
-use Compress::Snappy;
-use Storable qw/thaw freeze/;
 use GenBoNoSqlRocksGenome;
 use GenBoNoSqlRocksAnnotation;
 use File::Slurp qw(write_file);
@@ -37,6 +25,7 @@ use Storable qw(dclone);
 use MCE::Loop;
 use MCE::Flow;
 use dejavu_duckdb;
+use autodie;
 my $fork = 1;
 my $project_name;
 my $force;
@@ -51,12 +40,11 @@ GetOptions(
 my $f2;
 
 
-my $dir_tmp = "/tmp/pipeline";
-system("mkdir /tmp/pipeline") unless -e "/tmp/pipeline";
+
 my $buffer = new GBuffer;
 
 my $project = $buffer->newProjectCache( -name => "$project_name");
-
+my $dir_tmp =  $project->getAlignmentPipelineDir("duckdb");
 
 my $lift = liftOverRegions->new(project=>$project,version=>$project->lift_genome_version); 
 
@@ -126,8 +114,6 @@ my $cmd = "duckdb  -c \"$query\"";
 system($cmd) == 0 or die "Erreur DuckDB : $?";  
 die() unless -e $parquet_file;
 
-warn $parquet_file;
-warn $filename;
 $filename =~s/,/ /g;
 system("rm $filename");
 exit(0);
@@ -361,6 +347,7 @@ sub save_and_lift_rocks {
 		$vhh->{rocksid} = $rocksdb_id;
 		$lift->add_region($vhh);
 		$vhh->{max_ratio} = $max_ratio;
+		die($max_dp) if $max_dp =~/,/;
 		$vhh->{max_dp} = $max_dp;
 		$vhh->{transmissions} = $bit_models;
 		$vhh->{patients} =  pack("w*",@he,@ho);;

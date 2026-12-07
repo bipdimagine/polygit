@@ -234,9 +234,10 @@ sub compute {
 				$vp->{patients_calling}->{$p->id}->{model} = $variation->getTransmissionModelType($p->getFamily(),$p);
 			}
 		}
-		
 		$hash_final->{$index} = $tiny->transform_polyviewer_variant($chr,$index,$vp,"encode");
-	
+		
+		#warn Dumper $hash_final;
+		#die();
 	
      
 	

@@ -30,7 +30,7 @@ my $project = $buffer->newProject( -name => $projectName , -version =>$version);
 my $patient = $project->getPatient($patient_name);
 
 my $dir_pipeline = $project->getAlignmentPipelineDir("star-".$patient->name);
-my ($fastq1,$fastq2) = dragen_util::get_fastq_file($patient,$dir_pipeline);
+my ($fastq1,$fastq2) = dragen_util::get_fastq_file($patient,$dir_pipeline,undef,"name");
 die("no fastq") unless (-e $fastq1 and -e $fastq2);
 my $ref_root =  $project->dirGenome()."/star/";
 

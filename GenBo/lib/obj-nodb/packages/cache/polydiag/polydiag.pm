@@ -341,7 +341,7 @@ sub run_cache_polydiag_fork {
 	my $buffer1 = $project->buffer();
 	
 	my $patient_name = $p->name();
-	#my $p       = $pa->[0];
+	$project->noSqlPolydiag("close");
 	my $db_lite = $project->noSqlPolydiag("c");
 	
 	my @months = qw( Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec );
@@ -350,7 +350,6 @@ sub run_cache_polydiag_fork {
 	my ( $sec, $min, $hour, $mday, $mon, $year, $wday, $yday, $isdst ) =
 	  localtime();
 	my $date = $mday . "/" . ( $mon + 1 ) . "/" . ( 1900 + $year );
-
 	$db_lite->put( $patient_name, "date", $date );
 	my $f1s = $p->getVariationsFiles();
 	my $tf;
@@ -368,7 +367,7 @@ sub run_cache_polydiag_fork {
 	my %th;
 	
 	#my $variations = $p->getStructuralVariations();
-	 my $pm = new Parallel::ForkManager(10);
+	 my $pm = new Parallel::ForkManager(20);
 	my $run;
 	my $proc = time;
  	 $pm->run_on_finish(
@@ -401,29 +400,20 @@ sub run_cache_polydiag_fork {
 		 my $pid      = $pm->start() and next;	
 		 my $rocksdb_pv =  GenBoNoSqlRocksTinyPolyviewerVariant->new(mode=>"r",patient=>$p,project=>$project);
 		 my $vquery = validationQuery->new(
-		dbh          => $buffer1->dbh,
+			dbh          => $buffer1->dbh,
 		capture_name => $project->validation_db()
 	);
 		my $vector = $p->getVectorOrigin($chr)->Clone;
 		my $list = to_array($vector,$chr->name);
 		$project->setListVariants($list);
 		
-		#next unless $chr->name eq "5";
-		#	my $db = $project->buffer->open_kyoto_db($file_out,'c');
-		#my $variations = $chr->getStructuralVariations();
-
-		#	warn scalar(@$variations);
-		#	die();
 		my $ii = 0;
 		my $dd = 0;
 		my $hh ;
 		while (my $v = $project->nextVariant){
 		
 			my $debug;
-#		 $debug  = 1 if $v->name eq "8-41790037-C-A";
 		 warn $v->id." ".$v->name if $debug == 1;
-		#foreach my $v ( @{$variations} ) {
-			#next if $v->getChromosome->name ne $chr->name;
 		
 			my $toto=  0;
 			#
@@ -434,34 +424,14 @@ sub run_cache_polydiag_fork {
 			
 			my $ok;
 			my $transcripts = $v->getTranscripts;
-#			if ($debug){
-#				my $vp =  $rocksdb_pv->get_polyviewer_variant($v->global_vector_id);
-#				my $trs = $vp->{hgenes}->{ENSG00000083168_8}->{tr};
-#				foreach my $t4 (@$trs){
-#					warn $t4->{name};
-#				}
-#				warn "------";
-#				foreach my $tr ( @{$transcripts} ) {
-#					warn $tr->name;
-#					}
-#			#	my $v1 = $project->newVariant($v->name);
-#			#	warn $v1->name;
-#			#	my $t3 = $v1->getTranscripts;
-#			#	foreach my $tr ( @{$t3} ) {
-#			#		warn $tr->name;
-#			##	die();
-#			}
+
 			foreach my $tr ( @{$transcripts} ) {
-				
-				warn $v->name()." ".$tr->id." ENST00000426524" if $debug;
-				#die() if $tr->id =~ /ENST00000426524/;
-				#warn $tr->id();
-				#next unless exists $tbundle->{ $tr->name };
+			
 				$ok = 1;
 				my $h = construct_variant( $project, $v, $tr, $p,$vquery );
 					$h->{obj} = $v;
-					update::deja_vu($project,$tr,$h); 
-					update::annotations($project,$h); 
+				#	update::deja_vu($project,$tr,$h); 
+				#	update::annotations($project,$h); 
 						
 				my $id = join( ";", $tr->id, $v->id );
 				 $h->{polydiag_id} = $id;
@@ -513,7 +483,6 @@ sub run_cache_polydiag_fork {
 	
 	
 		$pm->wait_all_children;
-	warn Dumper $run;
 confess() if keys %{$run};
 
 #	$db_lite->close();
@@ -523,7 +492,6 @@ confess() if keys %{$run};
 #	}
 	
 	$project = undef;
-
 
 	return 1;
 }
@@ -917,7 +885,7 @@ sub construct_variant {
 		my $vid = $hvariation->{id};
 		my $a0 = $v->ref_allele;
 		my $a1 = $v->var_allele;
-	
+		
 		my $pname = $patient->name;
 		
 			my $qq4 = qq{	<div  data-dojo-type="dijit/Toolbar"><button dojoType="dijit.form.Button"   iconClass="igvIcon" onClick ="displayInIGV('$chr',$start,$start);"></button></div>};
@@ -968,12 +936,15 @@ sub construct_variant {
 		$hvariation->{freq}  =  $v->frequency;
 		$hvariation->{freq}  =  0 if $hvariation->{freq} == -999;
 		#$hvariation->{freq} = $hvariation->{freq}/100;
+	
 		$hvariation->{scaled_score} = $v->scaledScoreVariantPolydiag($tr1,$patient,$vquery);
+			return $hvariation;
 		if($nb_methods == 1 && $hvariation->{ngs} =~/dup/){
 			$hvariation->{dup} = 1;
 		}
+		
 		$hvariation->{score} = $v->scoreVariant($tr1,$patient,$vquery);
-
+		
 		if ($hvariation->{freq} < 0 ){
 							$hvariation->{freq_score} = 4; 
 							$hvariation->{freq_level} = 1; 

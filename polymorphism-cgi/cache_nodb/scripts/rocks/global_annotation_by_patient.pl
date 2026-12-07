@@ -12,23 +12,12 @@ use Cwd 'abs_path';
 use Digest::MD5 qw(md5_hex);
 #use lib "/software/polyweb/poly-disk/poly-src/GenBo/lib/obj-nodb/";
 use lib "$RealBin/../../../GenBo/lib/obj-nodb/";
-use List::MoreUtils qw{ natatime };
-use String::ProgressBar;
-use POSIX qw(strftime);
-use JSON;
-use Compress::Snappy;
 use Getopt::Long;
 use Carp;
 use GBuffer;
-use GenBoNoSqlRocksGenome;
-use GenBoNoSqlRocksVariation;
-use List::Util qw(shuffle);
 use Sys::Hostname;
-use GenBoNoSqlRocksPolyviewerVariant;
 use lib "$RealBin/../../../../GenBo/lib/obj-nodb/packages/";
 use lib "$RealBin/../../../../GenBo/lib/obj-nodb/polyviewer/";
-use PolyviewerVariant;
-use Deep::Hash::Utils qw(reach slurp nest deepvalue);
 use Carp;
 
 my ($project_name, $chr_name, $no_verbose, $skip_pseudo_autosomal,$version,$annot_version);
@@ -68,7 +57,7 @@ foreach my $patient (@{$project->getPatients}){
 	
 	
 	my $pid = $pm->start and next;
-	my $final_polyviewer_all = GenBoNoSqlRocks->new(dir=>$project->rocks_directory."/patients/",mode=>"c",name=>$patient->name,pipeline=>1);
+	my $final_polyviewer_all = GenBoNoSqlRocks->new(dir=>$project->rocks_directory."/patients/",mode=>"c",name=>$patient->name);
 	foreach my $chr (@{$project->getChromosomes} ){
 		my $no =  GenBoNoSqlRocks->new(dir=>$dir_pipeline."/".$patient->name,mode=>"r",name=>$chr->name);
 		next unless $no->exists_rocks;

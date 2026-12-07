@@ -1,4 +1,4 @@
-#!/usr/bin/perl
+#!/usr/bin/env perl
 use strict;
 use FindBin qw($RealBin);
 use lib "$RealBin";
@@ -8,15 +8,8 @@ use lib "$RealBin/../../GenBo/lib/obj-nodb/packages/cache/polydiag";
 use Data::Dumper;
 use Parallel::ForkManager;
 use Storable qw(store retrieve freeze thaw);
-use IO::Compress::Gzip qw(gzip $GzipError) ;
-use IO::Uncompress::Gunzip qw(gunzip $GunzipError) ;
 use Cwd 'abs_path';
 use Digest::MD5 qw(md5_hex);
-use List::MoreUtils qw{ natatime };
-use String::ProgressBar;
-use POSIX qw(strftime);
-use JSON;
-use Compress::Snappy;
 use Getopt::Long;
 use Carp;
 use GBuffer;

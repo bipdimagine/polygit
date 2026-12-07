@@ -1,0 +1,118 @@
+  store_ids:
+    directory: cache_nodb_rocks
+    script: cache_store_ids.pl
+
+  store_annotations:
+    directory: cache_nodb_rocks
+    script: cache_store_annotations.pl
+    previous: store_ids
+
+  strict_denovo:
+    directory: cache_nodb_rocks
+    script: cache_strict_denovo.pl
+    previous: store_annotations
+	
+  loh:	
+  directory: cache_nodb
+  script: ../cache_loh.pl
+  previous: store_annotations
+	
+  polyviewer:
+    directory: cache_nodb_rocks
+    script: polyviewer.pl
+    previous: strict_denovo
+
+  tiny_rocks:
+    directory: cache_nodb_rocks
+    script: tiny_rocks.pl
+    previous: polyviewer
+	
+# DUDE  #	
+  dude:
+   directory: pipeline
+   script: dude/dude.pl
+
+  transcripts_dude:
+    directory: pipeline
+    script: transcripts/transcripts_cache.pl
+    previous: dude
+
+  genes_dude:
+    directory: pipeline
+    script: transcripts/genes_level_dude.pl
+    previous: transcripts_dude
+	
+  polydude:
+	  directory: pipeline
+	  script: transcripts/update_level.pl
+	  previous: genes_dude
+	  
+#  projects 
+ 
+  merge_objects:
+    directory: cache_nodb_rocks
+    script: merge_polyviewer_db.pl
+    previous: tiny_rocks_chromosomes
+
+  merge_patients:
+    directory: cache_nodb_rocks
+    script: global_annotation_by_patient.pl
+    previous: cache_store_duck
+
+  coverage_panel:
+    directory: cache_nodb_rocks
+    script: ../cache_coverage.pl
+    previous: tiny_rocks_chromosomes
+
+  quality_check:
+    directory: pipeline
+    script: quality_check.pl
+    previous: coverage_panel
+
+  hotspot:
+    directory: pipeline
+    script: hotspot/hotspot.pl
+    previous: quality_check
+
+  identito_vigilence:
+    directory: pipeline
+    script: identito_vigilence.pl
+    previous: quality_check
+
+  dejavu_parquet:
+    directory: pipeline
+    script: dejavu/hg38/variant/duckdb/add_project_parquet.pl
+    previous: merge_objects
+
+  cache_store_duck:
+    directory: cache_nodb_rocks
+    script: duck_cache_store_annotations.pl
+    previous: quality_check
+	
+  polydiag:
+    directory: cache_nodb_rocks
+    script: ../cache_polydiag.pl
+    previous: cache_store_duck
+# CNV
+  cnv1:
+    directory: pipeline
+    script: manue_cnv/cnv/1_cnv.pl
+    previous: tiny_rocks_chromosomes
+  
+  cnv2:
+    directory: pipeline
+    script: manue_cnv/cnv/2_cnv.pl
+    previous: cnv1,sv1
+# CNV
+  sv1:
+  directory: pipeline
+    script: manue_cnv/sv/1_sv.pl
+    previous: cnv1
+	  
+  sv2:
+    directory: pipeline
+    script: manue_cnv/sv/2_sv.pl
+    previous: cnv1,sv1	
+
+
+

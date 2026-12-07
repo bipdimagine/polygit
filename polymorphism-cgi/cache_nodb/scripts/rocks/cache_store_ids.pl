@@ -107,6 +107,7 @@ if (-e $project->getCacheBitVectorDir()."/lmdb_cache/".$chr->id().".empty") {
 }
 warn "\n### CACHE: store ids step\n" if ( $project->cache_verbose() );
 warn $project->rocks_directory("genbo");
+
 #warn "------------------------";
 #system("/software/bin/vmtouch -t /data-isilon/public-data/repository/HG19/cadd/1.6/lmdb/".$chr->name.".uc "."/data-isilon/public-data/repository/HG19/gnomad-genome/2.1/lmdb//snps/".$chr->name." "."/data-isilon/public-data/repository/HG19/gnomad-exome/2.1/lmdb//snps/".$chr->name);#/software/bin/vmtouch -t ".$no1->filename." "
 #system("/software/bin/vmtouch -t /data-isilon/public-data/repository/HG19/cadd/1.6/lmdb/".$chr->name.".uc");#/software/bin/vmtouch -t ".$no1->filename." "
@@ -129,10 +130,14 @@ my $nb_var_region = 0;
 my $tmp_dir = $project->rocks_pipeline_directory();
 
 my $rg;
-$rg = GenBoNoSqlRocksGenome->new(dir=>$project->rocks_pipeline_directory("genbo"),mode=>"c",index=>"genomic",chromosome=>$chr_name,genome=>"HG19",pack=>"",description=>[]);
-
-my $rg_polyviewer = GenBoNoSqlRocksGenome->new(dir=>$project->rocks_pipeline_directory("polyviewer"),mode=>"c",index=>"genomic",chromosome=>$chr_name,genome=>"HG19",pack=>"",description=>[]);
-
+my $dir_genbo;
+$dir_genbo = $project->rocks_pipeline_directory("genbo");
+warn $dir_genbo;
+system("rm -r $dir_genbo/${chr_name}.genbo.*") if -d "$dir_genbo/${chr_name}.genbo.rocksdb";
+$rg = GenBoNoSqlRocksGenome->new(dir=>$project->rocks_pipeline_directory("genbo"),mode=>"c",index=>"genomic",chromosome=>$chr_name,genome=>$project->genome_version_generic,pack=>"",description=>[]);
+my $dir_pipeline = $project->rocks_pipeline_directory("polyviewer");
+system("rm -r $dir_genbo/${chr_name}.g.*");# if -d "$dir_genbo/${chr_name}.g.*";
+my $rg_polyviewer = GenBoNoSqlRocksGenome->new(dir=> $project->rocks_pipeline_directory("polyviewer"),mode=>"c",index=>"genomic",chromosome=>$chr_name,genome=>$project->genome_version_generic,pack=>"",description=>[]);
 $regions = $rg->regions;
 $rg_polyviewer->regions();
 my $pm = new Parallel::ForkManager($fork);
