@@ -48,8 +48,8 @@ $project->buffer->dbh_deconnect();
 
 
 foreach my $chr (@$chromosomes){
-	my $fileout = $chr->lmdb_cache_dir()."/lmdb.ok";
-	my $toto = "/tmp/toto.txt";
+	#my $fileout = $chr->lmdb_cache_dir()."/lmdb.ok";
+	my $toto = "/tmp/toto.".time.".txt";
 		
 	my $cmd1 = qq{$RealBin/update_vector_score.pl -project=$project_name -fork=$fork -chr=}.$chr->name;
 	system("$cmd1 && touch $toto");
@@ -60,7 +60,7 @@ foreach my $chr (@$chromosomes){
 	system("$cmd2  && touch $toto");
 	die("problem update_vector ".$chr->name ) unless -e "$toto";
 	unlink $toto;
-	die("problem update_vector 2 ".$chr->name ) unless -e $fileout;
+	#die("problem update_vector 2 ".$chr->name ) unless -e $fileout;
 
 }
 

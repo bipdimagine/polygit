@@ -1,4 +1,4 @@
-#!/usr/bin/perl
+#!/usr/bin/env perl
 use strict;
 use FindBin qw($RealBin);
 use lib "$RealBin";
@@ -7,8 +7,6 @@ use lib "$RealBin/../../GenBo/lib/obj-nodb";
 use lib "$RealBin/../../GenBo/lib/obj-nodb/packages/cache/polydiag";
 use Data::Dumper;
 use Parallel::ForkManager;
-use Cwd 'abs_path';
-use String::ProgressBar;
 use Getopt::Long;
 use Carp;
 use GBuffer;
@@ -60,7 +58,7 @@ $| = 1;
 	warn "###################################################\n";
 	$| = 1;
 	my $error;
-	my $pm = new Parallel::ForkManager($fork);
+	my $pm = new Parallel::ForkManager(1);
 		my $run;
 	my $error;
 	$pm->run_on_finish(
@@ -81,6 +79,7 @@ $| = 1;
 	my $proc = time;
 	$project->preload();
 	foreach my $p ( @{ $patients } ) {
+		warn "------------------_>".$p->name;
 		my $pname = $p->name();
 		$project->disconnect();
 		#next if $pname ne "AS1502552"
@@ -88,9 +87,7 @@ $| = 1;
 		$run->{$proc}++;
 	#	my $pid = $pm->start and next;
 		#my $resp= {};
-
 		my $resp = polydiag::run_cache_polydiag_fork( $project, $p, $db_lite, $tbundle,$version );
-		warn Dumper $resp;
 		#run_cache_web_polydiag($project,$p);
 		$resp = $resp + 0;
 		test($project,$p);
@@ -98,9 +95,7 @@ $| = 1;
 	}
 
 	#$pm->wait_all_children;
-	
 	$project->buffer->dbh->disconnect();
-	
 	#$project->buffer->dbh->disconnect();
 	if ( exists $project->{cosmic_db} ) {
 		$project->{cosmic_db}->close();

@@ -1,0 +1,25 @@
+chromosomes_steps:
+    - store_ids
+    - store_annotations
+    - strict_denovo
+    - polyviewer
+    - tiny_rocks
+	
+dude_steps:
+   project:
+     - dude
+   patient:
+     - transcripts_dude
+     - genes_dude
+     - polydude
+	 
+project_steps:
+    - merge_objects
+    - coverage_panel
+    - quality_check
+    - identito_vigilence
+    - hotspot
+    - dejavu_parquet
+    - cache_store_duck
+    - polydiag
+    - merge_patients
