@@ -37,7 +37,7 @@ my $bam_prod = $patient->getBamFileName("star");
 #my $patient = $project->getPatient($patient_name);
 
 my $dir_pipeline = $project->getAlignmentPipelineDir("star-".$patient->name);
-my ($fastq1,$fastq2) = dragen_util::get_fastq_file($patient,$dir_pipeline);
+my ($fastq1,$fastq2) = dragen_util::get_fastq_file($patient,$dir_pipeline,undef,"name");
 my $ref_root =  $project->dirGenome()."/star/";
 
 my $star = "/software/distrib/star/STAR-2.7.5a/bin/Linux_x86_64_static/STAR";
