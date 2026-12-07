@@ -277,11 +277,11 @@ revio_metadata_parser.pl - Extraction des métadonnées de runs PacBio Revio
     revio_metadata_parser.pl [options]
 
     Options :
-      --plateforme <plateform_name>   Nom de la plateforme de séquençage
+      --plateforme <plateform_name>   Nom de la plateforme de séquençage [BROUSSAIS]
       --runs <run_name>               Nom du répertoire de run (répétable)
       --help                          Affiche la documentation
 
-    Sans option --run et/ou --plateforme : menu interactif de sélection des runs et/ou plateformes disponibles.
+    Sans option --run : menu interactif de sélection des runs disponibles.
 
 =head1 OPTIONS
 
@@ -292,6 +292,10 @@ revio_metadata_parser.pl - Extraction des métadonnées de runs PacBio Revio
 Nom de la plateforme de séquençage d'où proviennent les données, telle qu'elle apparaît dans :
 
     /data-pure/raw-data/PACBIO/REVIO/
+    
+Par défaut: I<BROUSSAIS>.
+
+Si aucune valeur n'est donnée ou que le répertoire n'existe pas: menu interactif de sélection des plateformes disponibles.
 
 Exemple : C<IMAGINE>
 

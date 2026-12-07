@@ -22,6 +22,7 @@ use Cwd 'abs_path';
 use File::Path qw(make_path);
 use Carp;
 use autodie qw(system open);
+use version;
 
 
 my $projectName;
@@ -35,8 +36,8 @@ my $no_exec;
 my $aggr_name;
 my $choose_exec;
 my $choose_transcriptome;
-my $chemistry;
-my $all_vdj = 1;
+my $force_chem;
+my $all_vdj;
 my $archive_name;
 my $create_bam;
 my $slide_infos_csv;
@@ -51,30 +52,31 @@ my $project_version;
 my $help;
 
 GetOptions(
-	'project=s'										=> \$projectName,
-	'patients=s'									=> \$patients_name,
-	'steps=s{1,}'									=> \@steps,
-#	'lane|nb_lane=i'								=> \$lane,
-	'mismatches=i'									=> \$mismatch,
-	'create_bam|bam!'								=> \$create_bam,
-	'feature_ref|feature_csv=s'						=> \$feature_ref,
-	'cmo_ref|cmo_csv=s'								=> \$cmo_ref,
-	'aggr_name=s'									=> \$aggr_name,
-	'choose_exec|choose_version|choose_cellranger'					=> \$choose_exec,
-	'choose_transcriptome|select_transcriptome|choose_reference'		=> \$choose_transcriptome,
-	'chemistry=s'									=> \$chemistry,
-	'all_vdj!'										=> \$all_vdj,
-	'out|archive_name=s'							=> \$archive_name,
-	'slide_infos=s'									=> \$slide_infos_csv,
-	'probe_set=s'									=> \$probe_set,
-	'add_image'										=> \$add_image,
-	'loupe_alignment|json'							=> \$loupe_alignment,
-	'cpu=i'											=> \$cpu,
-	'begin=s'										=> \$begin,
-	'no_exec'										=> \$no_exec,
-	'force'											=> \$force,
-	'version=s'										=> \$project_version,
-	'help'											=> \$help,
+	'project=s'													=> \$projectName,
+	'patients=s'												=> \$patients_name,
+	'steps=s{1,}'												=> \@steps,
+#	'lane|nb_lane=i'											=> \$lane,
+	'mismatches=i'												=> \$mismatch,
+	'create_bam|bam!'											=> \$create_bam,
+	'feature_ref|feature_csv=s'									=> \$feature_ref,
+	'cmo_ref|cmo_csv=s'											=> \$cmo_ref,
+	'aggr_name=s'												=> \$aggr_name,
+	'choose_exec|choose_version|choose_cellranger'				=> \$choose_exec,
+	'choose_transcriptome|select_transcriptome|choose_reference'	=> \$choose_transcriptome,
+#	'chemistry=s'												=> \$chemistry,
+	'chemistry'													=> \$force_chem,
+	'all_vdj!'													=> \$all_vdj,
+	'out|archive_name=s'										=> \$archive_name,
+	'slide_infos=s'												=> \$slide_infos_csv,
+	'probe_set=s'												=> \$probe_set,
+	'add_image'													=> \$add_image,
+	'loupe_alignment|json'										=> \$loupe_alignment,
+	'cpu=i'														=> \$cpu,
+	'begin=s'													=> \$begin,
+	'no_exec'													=> \$no_exec,
+	'force'														=> \$force,
+	'version=s'													=> \$project_version,
+	'help'														=> \$help,
 ) || confess("Error in command line arguments\n");
 
 usage() if $help;
@@ -310,25 +312,36 @@ if (grep(/count|^all$/i, @steps)){
 	my $version_nb = $2;
 	warn 'version: '.$version;
 	warn 'version nb: '.$version_nb;
+	die("This script is not compatible with cellranger v11 and above.") if ($exec =~ /cellranger$/ and version->new($version_nb) >= version->new(11));
 	
 	# Check chemistry if option provided
-	 if ($chemistry) {
- 		warn "chemistry=$chemistry";
-		my @chemistries = qw/auto threeprime fiveprime SC3Pv2 SC3Pv3 SC3Pv3-polyA SC3Pv4 SC3Pv4-polyA SC3Pv3HT SC5P-PE SC5P-PE-v3 SC5P-R2 SC3Pv1 ARC-v1/;
-		die ("Chemistry option '$chemistry' not valid, should be one of: ". join(', ', @chemistries)) unless (grep { $_ eq $chemistry } @chemistries);
-	 }
+	if ($force_chem) {
+# 		warn "chemistry=$chem";
+		my @allowed_chemistries = qw/auto threeprime fiveprime SC3Pv2 SC3Pv3 SC3Pv3-polyA SC3Pv4 SC3Pv4-polyA SC3Pv3HT SC5P-PE SC5P-PE-v3 SC5P-R2 SC3Pv1 ARC-v1/;
+		foreach my $patient (@{$patients}) {
+			my $pname = $patient->name;
+			my $chem = $patient->getChemistry;
+			die ("No chemistry for patient $pname. Fill in the chemistry filed in PolyProject.") unless ($chem);
+			die ("Chemistry '$chem' not valid for patient $pname.\n Allowed chemistries: ". join(', ', @allowed_chemistries)) unless (grep { $_ eq $chem } @allowed_chemistries);
+		}
+	}
 	
 	my $prog =  $patients->[0]->alignmentMethod();
 	my $index = $project->getGenomeIndex($prog);
 	
 	# Vérifie que les fastq sont bien nommés
+	my $fastq_id;
 	foreach my $patient (@{$patients}) {
 		my $pname = $patient->name;
+		my $bc = $patient->barcode;
 		my $fastq_files = $patient->fastqFiles();
 		my @fastq_files = map {values %$_} @$fastq_files;
-		confess ("Fastq file names (sample $pname) must follow the following naming convention: [Sample Name]_S1_L00[Lane Number]_[Read Type]_001.fastq.gz"
+		$fastq_files[0] =~ /^($pname|$bc).*\.fastq\.gz$/ || confess ("Can't determine sample id in fastq name");
+		my $id = $1;
+		$fastq_id->{$pname} = $id;
+		confess ("Fastq file names (sample $pname) must follow the following naming convention: [Sample ID]_S1_L00[Lane Number]_[Read Type]_001.fastq.gz"
 			 ."\n".Dumper \@fastq_files)
-			unless (scalar (grep {/$pname\_S\d*_L\d{3}_[IR][123]_\d{3,}\.fastq\.gz$/} @fastq_files) == scalar @fastq_files);
+			unless (scalar (grep {/${$fastq_id}_S\d*_L\d{3}_[IR][123]_\d{3,}\.fastq\.gz$/} @fastq_files) == scalar @fastq_files);
 	}
 	
 	# Vérifie que le pipeline n'ait pas déjà tourné : check si web_summary existe
@@ -408,7 +421,7 @@ if (grep(/count|^all$/i, @steps)){
 		my $seq_dir = $pat->getSequencesDirectory;
 		my $cmd1 = "rsync $seq_dir$name*.fastq.gz $tmp_fastq && ";
 		my $adt = 'ADT_'.$name;
-		$cmd1 = "rsync $seq_dir$name\_*.fastq.gz $seq_dir/$adt\_*.fastq.gz $tmp_fastq && " if (grep (/$adt/, @patient_names));
+		$cmd1 = "rsync $seq_dir${name}_*.fastq.gz $seq_dir/${adt}_*.fastq.gz $tmp_fastq && " if (grep (/$adt/, @patient_names));
 		my $cmd2;
 		$cmd2 = "&& mkdir $dir$name --mode=775 " unless (-d $dir.$name);
 		$cmd2 .= "&& rsync -r $tmp$name/outs/* $tmp$name/_versions $tmp$name/_cmdline $dir$name/ ";
@@ -438,9 +451,9 @@ if (grep(/count|^all$/i, @steps)){
 			chomp $transcriptome;
 			$transcriptome = '/data-bipd/data-pure/public-data/10X/HG38/refdata-gex-GRCh38-2020-A' if ($project->description =~ /at?traction/i);
 			$transcriptome = $htranscriptome->{gex} if ($choose_transcriptome);
-			my $cmd = "cd $tmp && $exec count --id=$name --sample=$name --fastqs=$fastq --create-bam=$create_bam --transcriptome=$transcriptome --jobmode slurm ";
+			my $cmd = "cd $tmp && $exec count --id=$name --sample=".$fastq_id->{$name}." --fastqs=$fastq --create-bam=$create_bam --transcriptome=$transcriptome --jobmode slurm ";
 			$cmd .= " --include-introns true " if ($type eq "nuclei" or lc($group) eq "nuclei"); # true par défaut
-			$cmd .= " --chemistry $chemistry " if ($chemistry);
+			$cmd .= " --chemistry ".$e->getChemistry." " if ($force_chem);
 			$cmd .= "\n";
 			$cmd = full_cmd($e, $cmd);
 			my @cmd_cellranger = grep {/^$exec/} split (/ +&& +/, $cmd);
@@ -466,10 +479,10 @@ if (grep(/count|^all$/i, @steps)){
 			my $lib_file = $dir.$name."_library.csv";
 			open(LIB,">$lib_file") or die "impossible $lib_file";
 			my @adt = grep {$_->family() eq $efam && uc($_->somatic_group()) eq "ADT"} @{$patients};
-			warn ("no associated ADT library") if scalar(@adt)==0 ;
+			confess ("no associated ADT library") unless scalar(@adt) ;
 			next() if scalar(@adt == 0) ; 
 			my $adt_name = $adt[0]->name();
-			my $lib = "fastqs,sample,library_type\n".$tmp.'fastq/,'.$name.",Gene Expression\n";
+			my $lib = "fastqs,sample,library_type\n".$tmp.'fastq/,'.$fastq_id->{$name}.",Gene Expression\n";
 			$lib .= $tmp.'fastq/'.",".$adt_name.",Antibody Capture\n";
 			print LIB $lib;
 			close(LIB);
@@ -479,7 +492,7 @@ if (grep(/count|^all$/i, @steps)){
 			chomp $transcriptome;
 			$transcriptome = $htranscriptome->{gex} if ($choose_transcriptome);
 			my $cmd = "cd $tmp && $exec count --id=$name --feature-ref=$feature_ref --transcriptome=$transcriptome  --libraries=$lib_file --create-bam=$create_bam --jobmode slurm ";
-			$cmd .= " --chemistry $chemistry " if ($chemistry);
+			$cmd .= " --chemistry ".$e->getChemistry." " if ($force_chem);
 			$cmd .= "\n";
 			$cmd = full_cmd($e, $cmd);
 			my $cmd_cp_fastq = "rsync ".$exp[0]->getSequencesDirectory."$adt_name*.fastq.gz $tmp/fastq/ && ";
@@ -509,7 +522,7 @@ if (grep(/count|^all$/i, @steps)){
 			$transcriptome = qx/realpath $index"_vdj"/ if (-l $index);
 			chomp $transcriptome;
 			$transcriptome = $htranscriptome->{vdj} if ($choose_transcriptome);
-			my $cmd = "cd $tmp && cellranger vdj --sample=$name --id=$name --fastqs=$fastq --reference=$transcriptome --jobmode slurm ";
+			my $cmd = "cd $tmp && cellranger vdj --sample=".$fastq_id->{$name}." --id=$name --fastqs=$fastq --reference=$transcriptome --jobmode slurm ";
 			$cmd = full_cmd($v, $cmd);
 			my @cmd_cellranger = grep {/^$exec/} split (/ +&& +/, $cmd);
 			warn $cmd_cellranger[0];
@@ -641,7 +654,7 @@ if (grep(/count|^all$/i, @steps)){
 			
 			unless($probe_set and -f $probe_set) {
 				$probe_set = "/software/distrib/$exec/$exec-$version_nb/probe_sets/";
-				$probe_set = "/data-bipd/data-pure/software/distrib/$exec/$exec-$version_nb/probe_sets/" if ($buffer->biocluster);;
+				$probe_set = "/data-bipd/data-pure/software/distrib/$exec/$exec-$version_nb/probe_sets/" if ($buffer->biocluster);
 				opendir(my $dh, $probe_set) || die "Can't opendir '$probe_set': $!";
 				my @probe_sets;
 				@probe_sets = sort grep {-f $probe_set.$_ && /^Visium_\w+_Transcriptome_Probe_Set_v.+\.csv$/} readdir($dh);
@@ -661,11 +674,13 @@ if (grep(/count|^all$/i, @steps)){
 					@probe_sets = grep {/^Visium_Mouse_Transcriptome_Probe_Set_v2[0-9.]+_GRCm39-20\d{2}-A.*\.csv$/} @probe_sets if ($project->getVersion() =~ /^MM39/ && $slide_id =~ /^H1/);
 				}
 				else {
-					$probe_set_compatibility = qq{Probe set	Compatible Assay
+					$probe_set_compatibility = qq{*****
+	Probe set         	Compatible Assay
 	Human Probe Set v2	Visium HD Spatial Gene Expression
 	                 	Visium CytAssist Spatial Gene and Protein Expression
 	                  	Visium CytAssist Spatial Gene Expression (FFPE, Fresh Frozen)
-	Human Probe Set v1	Visium Spatial Gene Expression for FFPE\n} if ($project->getVersion() =~ /^HG/);
+	Human Probe Set v1	Visium Spatial Gene Expression for FFPE
+*****\n} if ($project->getVersion() =~ /^HG/);
 					$probe_set_compatibility = qq{	Mouse Probe Set v2	Visium HD Spatial Gene Expression
 	Mouse Probe Set v1	Visium CytAssist Spatial Gene Expression (FFPE, Fresh Frozen, Fixed Frozen)
 	                  	Visium Spatial Gene Expression for FFPE\n} if ($project->getVersion() =~ /^MM/);
@@ -679,7 +694,7 @@ if (grep(/count|^all$/i, @steps)){
 				confess("'$probe_set' does not exist") unless (-f $probe_set);
 			}
 			
-			my $cmd = "cd $tmp && $exec count --id=$sname --sample=$sname --fastqs=$fastq --transcriptome=$transcriptome --create-bam=$create_bam --jobmode slurm ";
+			my $cmd = "cd $tmp && $exec count --id=$sname --sample=".$fastq_id->{$sname}." --fastqs=$fastq --transcriptome=$transcriptome --create-bam=$create_bam --jobmode slurm ";
 			$cmd .= " --probe-set=$probe_set ";
 			$cmd .= "--$imagetype=$image1 ";
 			$cmd .= "--$imagetype2=$image2 " if ($add_image);
@@ -726,7 +741,7 @@ if (grep(/count|^all$/i, @steps)){
 			$transcriptome = '/data-bipd/data-pure/public-data/10X/HG38/refdata-cellranger-arc-GRCh38-2020-A-2.0.0' if ($project->description =~ /at?traction/i);
 			$transcriptome = $htranscriptome->{atac} if ($choose_transcriptome);
 			die("No transcriptome") unless ($transcriptome);
-			my $cmd = "cd $tmp && $exec count --sample=$vname --id=$vname --fastqs=$fastq --reference=$transcriptome --jobmode slurm ";
+			my $cmd = "cd $tmp && $exec count --sample=".$fastq_id->{$vname}." --id=$vname --fastqs=$fastq --reference=$transcriptome --jobmode slurm ";
 			$cmd = full_cmd($a, $cmd);
 			my @cmd_cellranger = grep {/^$exec/} split (/ +&& +/, $cmd);
 			warn $cmd_cellranger[0];

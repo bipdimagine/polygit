@@ -38,7 +38,9 @@ my $buffer = GBuffer->new();
 my $project = $buffer->newProject( -name => $projectName , -version => $version);
 my $patients = $project->get_only_list_patients($patients_name);
 @$patients = sort {$a->name cmp $b->name} @$patients;
-my $run = $project->getRun();
+my @groups = map {$_->somatic_group} @$patients;
+my $runs = $project->getRuns();
+my $run = $runs->[0];
 my $type = $run->infosRun->{method};
 
 my $dir = $project->getCountingDir('cellranger');
@@ -51,6 +53,7 @@ make_path($dirout, { mode => 0775 }) unless (-d $dirout);
 my $error;
 foreach my $patient (@{$patients}) {
 	my $name = $patient->name();
+	$name = $patient->family() if ($type =~ /arc/i  or grep {/arc/i} @groups);
 	my $group = $patient->somatic_group;
 	my $pool = $patient->family;
 	next if ($group =~ /adt/i or $name =~ /^ADT_/);

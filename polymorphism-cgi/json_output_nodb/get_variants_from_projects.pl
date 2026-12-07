@@ -576,11 +576,6 @@ mce_loop {
 } sort keys %{$hGenes};	
 MCE::Loop->finish();
 
-#warn Dumper $h_genes_out_html;
-#die;
-
-#Le HTML est dans $hres->{$gene_id}->{html} !!
-
 ### PART 4 - print HTML VARIANTS
 my $nb_var_todo = 0;
 my @l_var_todo;
@@ -622,7 +617,9 @@ mce_loop {
 	my ($mce, $chunk_ref, $chunk_id) = @_;
 	print '.';
 	my $hres;
-	foreach my $h (@$chunk_ref) {
+	
+	my @items = (ref($chunk_ref) eq 'ARRAY') ? @$chunk_ref : ($chunk_ref);
+	foreach my $h (@items) {
 		my $gene_id = $h->{h_gene}->{id};
 		my ($this_out, $this_h_pheno) = $dejavu_variants->print_html_variant_only($h->{var_id}, $h->{h_gene}, $hVariantsDetails);
 		push(@{$hres->{genes}->{$gene_id}}, $this_out);

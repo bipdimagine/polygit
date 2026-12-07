@@ -1285,17 +1285,17 @@ sub print_line_variant_all_patients {
 	
 	my $var_text = $print_html->var_name();
 	
-	my $locus;
+	my $locus_hg19;
 	if (exists $self->{hash_lift_variants}->{$polyviewer_variant->id()}->{pos19} and defined($self->{hash_lift_variants}->{$polyviewer_variant->id()}->{pos19})) {
-		$locus = $self->{hash_lift_variants}->{$polyviewer_variant->id()}->{chr19}.':'.$self->{hash_lift_variants}->{$polyviewer_variant->id()}->{pos19}.'-'.$self->{hash_lift_variants}->{$polyviewer_variant->id()}->{pos19};
+		$locus_hg19 = $self->{hash_lift_variants}->{$polyviewer_variant->id()}->{chr19}.':'.$self->{hash_lift_variants}->{$polyviewer_variant->id()}->{pos19}.'-'.$self->{hash_lift_variants}->{$polyviewer_variant->id()}->{pos19};
 	}
 	elsif (exists $self->{hash_lift_variants}->{$polyviewer_variant->gnomad_id()}->{pos19}) {
-		$locus = $self->{hash_lift_variants}->{$polyviewer_variant->gnomad_id()}->{chr19}.':'.$self->{hash_lift_variants}->{$polyviewer_variant->gnomad_id()}->{pos19}.'-'.$self->{hash_lift_variants}->{$polyviewer_variant->gnomad_id()}->{pos19};
+		$locus_hg19 = $self->{hash_lift_variants}->{$polyviewer_variant->gnomad_id()}->{chr19}.':'.$self->{hash_lift_variants}->{$polyviewer_variant->gnomad_id()}->{pos19}.'-'.$self->{hash_lift_variants}->{$polyviewer_variant->gnomad_id()}->{pos19};
 	}
 	elsif (exists $self->{hash_lift_variants}->{$polyviewer_variant->start()}->{pos19}) {
-		$locus = $self->{hash_lift_variants}->{$polyviewer_variant->start()}->{chr19}.':'.$self->{hash_lift_variants}->{$polyviewer_variant->start()}->{pos19}.'-'.$self->{hash_lift_variants}->{$polyviewer_variant->start()}->{pos19};
+		$locus_hg19 = $self->{hash_lift_variants}->{$polyviewer_variant->start()}->{chr19}.':'.$self->{hash_lift_variants}->{$polyviewer_variant->start()}->{pos19}.'-'.$self->{hash_lift_variants}->{$polyviewer_variant->start()}->{pos19};
 	}
-	$var_text .= "<br><i><b>HG19   ".$locus.'</b></i>' if $locus;
+	$var_text .= "<br><i><b>HG19   ".$locus_hg19.'</b></i>' if $locus_hg19;
 	$out .= $cgi->td($style, $var_text);
 	$out .= "\n";
 	
@@ -1320,8 +1320,11 @@ sub print_line_variant_all_patients {
 				my $pnames = join(';', @l_names);
 				my $f = join(';', @l_bam);
 				my $gn = $this_print_html->patient->getProject->getVersion();
-				$locus = $polyviewer_variant->locus() if not $locus;
-				my $igv_b = qq{<button class='igvIcon2 rounded-circle p-2 lh-1' onclick='launch_web_igv_js("$proj_name","$pnames","$f","$locus","/","$gn")' style="color:black;padding-top:2px;"></button>};
+				
+				#TODO: HG19 ou HG38 ici suivant project
+				my $locus_igv = $polyviewer_variant->locus();
+				$locus_igv = $locus_hg19 if $gn =~ /HG19/;
+				my $igv_b = qq{<button class='igvIcon2 rounded-circle p-2 lh-1' onclick='launch_web_igv_js("$proj_name","$pnames","$f","$locus_igv","/","$gn")' style="color:black;padding-top:2px;"></button>};
 				my $project_phenotypes = '';
 				if ($self->{hash_users_projects}->{$proj_name}->{phenotypes}) {
 					$project_phenotypes = qq{<span hidden>}.$self->{hash_users_projects}->{$proj_name}->{phenotypes_tags}.qq{</span>};
