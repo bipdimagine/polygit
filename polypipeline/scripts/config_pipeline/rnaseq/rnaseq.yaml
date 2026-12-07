@@ -1,0 +1,23 @@
+steps:
+  - star
+  - metrics
+
+project_steps:
+  - featureCounts-exons
+  - featureCounts-genes
+
+scripts:
+  star:
+    script: "star/star_align.pl"
+
+  metrics:
+    script: "rnaseq_metrics.pl"
+    previous: star
+
+  featureCounts-exons:
+    script: "count/featurecount.pl -exons"
+    previous: metrics
+
+  featureCounts-genes:
+    script: "count/featurecount.pl -genes"
+    previous: metrics

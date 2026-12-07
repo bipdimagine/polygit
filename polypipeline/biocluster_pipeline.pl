@@ -51,7 +51,7 @@ foreach my $project_name (split(",",$arg_project_name)) {
 		$yaml = "$Bin/scripts/config_pipeline/${pipeline_name}/exome.yaml";
 	}
 	elsif ($project->isRnaseq){
-		if ($project->isLongRead) {
+		if ($pipeline_name eq 'revio') { #$project->isLongRead) {
 			$yaml = "$Bin/scripts/config_pipeline/${pipeline_name}/kinnex.yaml";
 #			$yaml = "$Bin/scripts/config_pipeline/${pipeline_name}/isoseq.yaml";
 		}
