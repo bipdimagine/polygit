@@ -2,7 +2,6 @@ chromosomes_steps:
     - store_ids
     - store_annotations
     - strict_denovo
-	- loh
     - polyviewer
     - tiny_rocks
 	

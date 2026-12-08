@@ -119,12 +119,9 @@ sub add_job {
 	}
 	my $ndir = $scripts->{$step}->{directory};
 	my $dd = $dir_root.$directories->{$ndir};
-	warn Dumper $scripts;
-	warn $dd;
-	warn Dumper $scripts unless exists $scripts->{$step}->{script};
 	
-	die() unless exists $scripts->{$step}->{script};
-	die($dd.$scripts->{$step}->{script}) unless -f $dd.$scripts->{$step}->{script};
+	die($step) unless exists $scripts->{$step}->{script};
+#	die($dd.$scripts->{$step}->{script}) unless -f $dd.$scripts->{$step}->{script};
 	my $cmd = $dd.$scripts->{$step}->{script}.qq{ -project=$project_name ${option}} ." && touch $file";
 	my $hh ={cmd=>$cmd,name=>"${step}#".$project->name,type=>$obj->name,cpu=>$cpu};
 					if (exists $scripts->{$step}->{previous}){

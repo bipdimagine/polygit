@@ -43,9 +43,9 @@
     previous: transcripts_dude
 	
   polydude:
-	  directory: pipeline
-	  script: transcripts/update_level.pl
-	  previous: genes_dude
+      directory: pipeline
+      script: transcripts/update_level.pl
+      previous: genes_dude
 	  
 #  projects 
  
@@ -66,8 +66,8 @@
 
   quality_check:
     directory: pipeline
-    script: quality_check.pl
-    previous: coverage_panel
+    script: quality_check.pl -cache=1
+    previous: coverage_panel,tiny_rocks_chromosomes
 
   hotspot:
     directory: pipeline
@@ -105,7 +105,7 @@
     previous: cnv1,sv1
 # CNV
   sv1:
-  directory: pipeline
+    directory: pipeline
     script: manue_cnv/sv/1_sv.pl
     previous: cnv1
 	  

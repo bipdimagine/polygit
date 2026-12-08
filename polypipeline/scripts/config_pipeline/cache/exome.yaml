@@ -2,17 +2,16 @@ chromosomes_steps:
     - store_ids
     - store_annotations
     - strict_denovo
-	- loh
     - polyviewer
     - tiny_rocks
 	
-dude_steps:
-   project:
-     - dude
-   patient:
-     - transcripts_dude
-     - genes_dude
-	 - polydude
+#dude_steps:
+#   project:
+#     - dude
+#   patient:
+#     - transcripts_dude
+#     - genes_dude
+#	 - polydude
 	 
 project_steps:
     - merge_objects
