@@ -1,0 +1,51 @@
+steps:
+  - skera
+  - lima_isoseq
+  - isoseq_tag
+  - isoseq_refine
+  - isoseq_correct
+  - isoseq_groupdedup
+  - pbmm2
+  - isoseq_collapse
+  - pigeon
+
+
+project_steps:
+	
+
+scripts:
+  skera:
+    script: "pacbio/skera.pl"
+
+  lima_isoseq:
+    script: "pacbio/lima_isoseq.pl"
+    previous: skera
+
+  isoseq_tag:
+    script: "pacbio/isoseq_tag.pl"
+    previous: lima_isoseq
+
+  isoseq_refine:
+    script: "pacbio/isoseq_refine.pl"
+    previous: isoseq_tag
+
+  isoseq_correct:
+    script: "pacbio/isoseq_correct.pl"
+    previous: isoseq_refine
+
+  isoseq_groupdedup:
+    script: "pacbio/isoseq_groupdedup.pl"
+    previous: isoseq_correct
+
+  pbmm2:
+    script: "pacbio/pbmm2.pl"
+    previous: isoseq_groupdedup
+
+  isoseq_collapse:
+    script: "pacbio/isoseq_collapse.pl"
+    previous: pbmm2
+
+  pigeon:
+    script: "pacbio/pigeon.pl"
+    previous: pbmm2,isoseq_collapse,isoseq_groupdedup
+

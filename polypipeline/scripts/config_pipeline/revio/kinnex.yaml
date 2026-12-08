@@ -1,0 +1,38 @@
+steps:
+  - skera
+  - lima
+  - isoseq_refine
+  - isoseq_cluster2
+  - pbmm2
+
+
+project_steps:
+	
+
+scripts:
+  skera:
+    script: "pacbio/skera.pl"
+
+  lima:
+    script: "pacbio/lima_isoseq.pl"
+    previous: skera
+
+  isoseq_refine:
+    script: "pacbio/isoseq_refine.pl"
+    previous: lima
+
+  isoseq_cluster2:
+    script: "pacbio/isoseq_cluster2.pl"
+    previous: isoseq_refine
+
+  pbmm2:
+    script: "pacbio/pbmm2.pl"
+    previous: isoseq_cluster2
+
+  isoseq_collapse:
+    script: "pacbio/isoseq_collapse.pl"
+    previous: pbmm2
+
+  piegon:
+    script: "pacbio/pigeon.pl"
+    previous: isoseq_collapse

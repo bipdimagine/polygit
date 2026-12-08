@@ -12,6 +12,7 @@ use Carp;
 
 my $project_name;
 my $patient_name;
+my $method;
 my $force;
 my $fork = 0;
 GetOptions(
@@ -96,28 +97,12 @@ print $cmd."\n";
 system("$cmd");
 die("Error running pbmm2: no output '$bam_out'") unless (-e $bam_out);
 
-# todo garder les bam pour les RNAseq, isoseq ne supporte pas les cram
+# garder les bam pour les RNAseq, isoseq ne supporte pas les cram
 if (grep {/isoseq/} @{$patient->getCallingMethods}) {
 	my $dir_align = $project->getAlignmentDir('pbmm2');
 	system ("rsync -a $bam_out $bam_out.bai $dir_align");
 	exit(0);
 }
-<<<<<<< HEAD
-my $ref_index = $project->getGenomeIndex("pbmm2").'/all.mmi';
-unless (-e $bam_out){
-my $cmd = qq{cd $dir_out && run_singularity.sh pacbio_analysis.sif pbmm2 align $ref_index $ubam_file $bam_out --sort --strip --preset HIFI -j $fork};
-print $cmd."\n";
-system("$cmd") unless -e $bam_out;
-die() unless -e $bam_out;
-}
-my $ref =$project->genomeFasta();
-my $cmd2 = "cd $dir_out && samtools view -C -T $ref -o $cram_prod $bam_out -@ $fork && samtools index  $cram_prod -@ $fork";
-system("$cmd2") unless -e $cram_prod;
-die() unless -e $cram_prod;
- my $filename = $cram_prod;
- $filename =~ s/cram/idxstats/;
-system("samtools idxstats $cram_prod  -\@ $fork  > $filename");
-=======
 
 my $cmd2 = "cd $dir_out && samtools view -C -T $ref_fasta -o $cram_prod $bam_out -@ $fork && samtools index $cram_prod -@ $fork";
 system("$cmd2") unless -e $cram_prod;
@@ -128,7 +113,6 @@ system("samtools idxstats $cram_prod  -@ $fork > $idxstats");
 die("Error running idxstats: no output '$idxstats'") unless -e $idxstats;
 
 
->>>>>>> branch 'duckdb' of https://github.com/bipdimagine/polygit.git
 exit(0);
 
 
