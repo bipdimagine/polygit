@@ -1,4 +1,4 @@
-#!/usr/bin/perl
+#!/usr/bin/env perl
 use FindBin qw($Bin);
 use strict;
 use FindBin qw($Bin);
@@ -46,10 +46,36 @@ my $dir_gvcf_out= $project->getCallingPipelineDir($patient->name.".".$gene_name.
 
 my $bed = $dir_gvcf_out."/".$patient->name.".bed";
 my $chromosome = $project->getChromosome(12);
-
+my $gene = $project->newGene("RNU4-2");
+warn $gene->start;
 open (BED , ">".$bed);
-	print BED $chromosome->fasta_name."\t7052979	7053041\n";
-	print BED $project->getChromosome(15)->fasta_name()."\t32718089\t32718621\n";
+	#if ($project->genome_version_generic =~ /HG38/){
+	#print BED $chromosome->fasta_name."\t7052929	7053091\n";
+	#print BED $project->getChromosome(15)->fasta_name()."\t32718089\t32718621\n";
+	foreach my $gname ("RNU4-2","RNU4ATAC","RMRP") {
+		my $gene = $project->newGene($gname);
+		print BED $gene->getChromosome->fasta_name()."\t".($gene->start-50)."\t".($gene->end+50)."\n";
+		warn $gene->getChromosome->fasta_name()."\t".($gene->start-50)."\t".($gene->end+50)."\n";
+	}
+#	my $gene = $project->newGene("RNU4-2");
+#	
+#	my $gene = $project->newGene("RNU_ATAC");
+#	print BED $project->getChromosome(2)->fasta_name()."\t".(121530880-50)."\t".(121531009+50)."\n";#RNU_ATAC
+#	my $gene = $project->newGene("RMRP");
+#	print BED $project->getChromosome(9)->fasta_name()."\t".(35657750-50)."\t".(35658019+50)."\n"; #RMRP
+	
+	#}
+	#elsif ($project->genome_version_generic =~ /HG38/) {
+	#chr12:120729562-120729706
+	#RNU4ATAC : chr2:122288456-122288585
+	#chr9:35657747-35658016
+
+	#print BED $project->getChromosome(12)->fasta_name()."\t".(120729562-50)."\t".(120729706+50)."\n";#RNU4-2
+	#print BED $project->getChromosome(2)->fasta_name()."\t".(122288456-50)."\t".(122288585+50)."\n";#RNU_ATAC
+	#print BED $project->getChromosome(9)->fasta_name()."\t".(35657747-50)."\t".(35658016+50)."\n"; #RMRP
+	#}
+#	else {die($project->genome_version_generic)};
+#	die();
 	#print BED $gene->getChromosome->fasta_name."\t".$gene->start."\t".$gene->end."\n";
 close(BED);
 warn $bed;
@@ -61,14 +87,14 @@ my $dir_gvcf_tmp = $dir_gvcf_out."/tmp.".time;
 mkdir $dir_gvcf_tmp;
 my $cmd;
 
- $cmd = qq{singularity run  --bind /data-isilon:/data-isilon --bind /data-beegfs:/data-beegfs  /software/distrib/deepvariant/deepvariant.sif /opt/deepvariant/bin/run_deepvariant  --num_shards=$fork --model_type=WES --ref=$ref --reads=$bam --regions=$bed --output_vcf=$vcf_out};
+ $cmd = qq{exec_singularity.sh deepvariant.sif /opt/deepvariant/bin/run_deepvariant  --num_shards=5 --model_type=WES --ref=$ref --reads=$bam --regions=$bed --output_vcf=$vcf_out};
 
 system($cmd);
 die() unless -e $vcf_out;
-my $vcf = $patient->getVariationsFileName("deepvariant-rnu7");
+my $vcf = $patient->getVariationsFileName("deepvariant-rnu");
 
 my $cmd2 =qq{bcftools view  $vcf_out -o $vcf -O z && tabix -f -p vcf $vcf};
-
+warn $cmd2;
 system($cmd2);
 
 die() unless -e $vcf.".tbi";
