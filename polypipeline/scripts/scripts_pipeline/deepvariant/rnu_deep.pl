@@ -54,8 +54,8 @@ open (BED , ">".$bed);
 	#print BED $project->getChromosome(15)->fasta_name()."\t32718089\t32718621\n";
 	foreach my $gname ("RNU4-2","RNU4ATAC","RMRP") {
 		my $gene = $project->newGene($gname);
-		print BED $gene->getChromosome->fasta_name()."\t".($gene->start-50)."\t".($gene->end+50)."\n";
-		warn $gene->getChromosome->fasta_name()."\t".($gene->start-50)."\t".($gene->end+50)."\n";
+		print BED $gene->getChromosome->fasta_name()."\t".($gene->start-2)."\t".($gene->end+2)."\n";
+		warn $gene->getChromosome->fasta_name()."\t".($gene->start-2)."\t".($gene->end+2)."\n";
 	}
 #	my $gene = $project->newGene("RNU4-2");
 #	
