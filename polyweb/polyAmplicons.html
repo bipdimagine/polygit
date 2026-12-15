@@ -304,6 +304,7 @@
 	    }
 
 	</style>
+	<script type="text/javascript" src="js/polyjs/include.polyviewer.js"></script>
 	</head>
 	<body>
 		<div class="header">
@@ -477,7 +478,7 @@
 
 
 				    const url =
-				        "https://www.polyweb.fr/cgi-bin/polymorphism-cgi/validation_variation/pileup.pl?project=" +
+				        "https://www.polyweb.fr/cgi-bin/pnitschk/polymorphism-cgi/validation_variation/pileup.pl?project=" +
 				        encodeURIComponent(PROJECT);
 
 
@@ -576,492 +577,285 @@
 				   Affichage
 				   ============================================================ */
 
-				function render() {
+	function render() {
 
-				    const results =
-				        document.getElementById("results");
+    const results = document.getElementById("results");
 
+    const patientFilter = document.getElementById("patientFilter")
+        .value.toLowerCase().trim();
 
-				    const patientFilter =
-				        document.getElementById("patientFilter")
-				            .value
-				            .toLowerCase()
-				            .trim();
+    const positionFilter = document.getElementById("positionFilter")
+        .value.toLowerCase().trim();
 
+    const anomalyOnly = document.getElementById("anomalyFilter").checked;
 
-				    const positionFilter =
-				        document.getElementById("positionFilter")
-				            .value
-				            .toLowerCase()
-				            .trim();
+    let html = "";
 
+    Object.keys(DATA).sort().forEach(function(region) {
 
-				    const anomalyOnly =
-				        document.getElementById("anomalyFilter")
-				            .checked;
+        const regionData = DATA[region];
 
+        // Récupération du variant dans la clé JSON
+        const champ = region.split(":");
+        const allele = (champ[2] || "").split("/");
 
-				    let html = "";
+        const ref = allele[0] || "";
+        const alt = allele[1] || "";
 
+        // Délétion de trois bases
+        const isDeletion3 = ref.length === 3 && alt === "---";
 
-				    Object.keys(DATA)
+        let rows = [];
+        let patients = new Set();
 
-				        .sort()
+        Object.keys(regionData).sort().forEach(function(patient) {
 
-				        .forEach(function (region) {
+            if (patientFilter &&
+                !patient.toLowerCase().includes(patientFilter)) {
+                return;
+            }
 
+            const patientData = regionData[patient];
 
-				            const regionData =
-				                DATA[region];
+            // ------------------------------------------
+            // Cas 1 : délétion de 3 bases
+            // ------------------------------------------
 
+            if (isDeletion3) {
 
-				            let rows = [];
-							let champ =  region.split(":");
-							let allele =champ[2].split("/");
-							 let ref = allele[0]; // T
-							 let alt = allele[1]; // C
+                if (positionFilter &&
+                    !region.toLowerCase().includes(positionFilter)) {
+                    return;
+                }
 
-				            /*
-				             * Patients visibles dans ce tableau.
-				             *
-				             * Set permet de ne créer qu'une seule
-				             * checkbox par patient.
-				             */
+                const motifs = patientData.pileup || {};
 
-				            let patients = new Set();
+                rows.push({
+                    patient: patient,
+                    motifs: motifs
+                });
 
+                patients.add(patient);
+            }
 
-				            Object.keys(regionData)
+            // ------------------------------------------
+            // Cas 2 : SNV (tableau existant)
+            // ------------------------------------------
 
-				                .sort()
+            else {
 
-				                .forEach(function (patient) {
+                const pileups = patientData.pileup || {};
 
+//               Object.keys(pileups).sort(function(a, b) {-->
+//                   return Number(a) - Number(b);-->
+//               }).forEach(function(actualPosition) {-->
 
-				                    if (
-				                        patientFilter &&
-				                        patient
-				                            .toLowerCase()
-				                            .indexOf(patientFilter) === -1
-				                    ) {
+ //                   if (positionFilter &&
+  //                      !region.toLowerCase().includes(positionFilter) &&
+ //                       !actualPosition.toLowerCase().includes(positionFilter)) {
+  //                      return;
+  //                  }
+						
+                   // const pileup = pileups[actualPosition];
 
-				                        return;
+                  //  if (anomalyOnly && !isAnomaly(pileup)) {
+                  //      return;
+                //    }
 
-				                    }
+                    rows.push({
+                        patient: patient,
+                        position: 1,
+                        pileup: pileups
+                    });
 
+                    patients.add(patient);
+              // });
+            }
 
-				                    const pileups =
-				                        regionData[patient].pileup || {};
+        });
 
+        if (rows.length === 0) return;
 
-				                    Object.keys(pileups)
+        // ------------------------------------------
+        // Construction de la section
+        // ------------------------------------------
+
+        html += '<div class="position">';
+
+        html += `
+            <div class="position-header"
+                 onclick="togglePosition(this.parentElement)">
+
+                <div>
+                    <div class="position-title">
+                        ${escapeHtml(region)}
+                    </div>
+
+                    <div class="position-info">
+                        ${rows.length} ligne(s) -
+                        ${patients.size} patient(s)
+                    </div>
+                </div>
+
+                <div>?</div>
+            </div>
+        `;
+
+        html += '<div class="position-content">';
+
+        // Barre IGV commune aux deux tableaux
+        html += `
+            <div class="igv-toolbar">
+
+                <button type="button" onclick="openIGV(this)">
+                    Open with IGV
+                </button>
+
+                <span class="igv-selected-count">
+                    0 patient sélectionné
+                </span>
+
+                <label class="igv-select-all">
+                    <input type="checkbox" class="select-all-patients">
+                    Tout sélectionner
+                </label>
+
+            </div>
+        `;
+
+        // ==========================================
+        // TABLEAU DELETION 3 BASES
+        // ==========================================
+
+        if (isDeletion3) {
+
+            html += `
+                <table class="pileup-table">
+
+                    <thead>
+                        <tr>
+                            <th>IGV</th>
+                            <th>Patient</th>
+							<th>DP</th>
+                            <th>${escapeHtml(ref)}</th>
+                            <th>${escapeHtml(alt)}</th>
+                            <th>other</th>
+							<th>max</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+            `;
+
+            rows.forEach(function(row) {
+
+                const m = row.motifs;
+
+                html += `
+                    <tr>
+                        <td class="select-patient">
+                            <input type="checkbox"
+                                   class="patient-select"
+                                   data-patient="${escapeHtml(row.patient)}">
+                        </td>
+
+                        <td class="patient">
+                            ${escapeHtml(row.patient)}
+                        </td>
+						<td>${formatNumber(m.depth || 0)}</td>
+						${baseCell(m, ref, ref, alt)}
+                        ${baseCell(m, alt, ref, alt)}
+						${baseCell(m, "other", ref, alt)}
+                        <td>${m.max}</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                    </tbody>
+                </table>
+            `;
+        }
+
+        // ==========================================
+        // TABLEAU SNV : VERSION ACTUELLE
+        // ==========================================
+
+        else {
+
+            html += `
+                <table class="pileup-table">
+
+                    <thead>
+                        <tr>
+                            <th>IGV</th>
+                            <th>Patient</th>
+                            <th>DP</th>
+                            <th>A</th>
+                            <th>C</th>
+                            <th>G</th>
+                            <th>T</th>
+                            <th>N</th>
+                            <th>INS</th>
+                            <th>DEL</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+            `;
+
+            rows.forEach(function(row) {
+
+                const p = row.pileup;
+                const anomaly = isAnomaly(p);
+
+                html += `
+                    <tr class="${anomaly ? "anomaly" : ""}">
+
+                        <td class="select-patient">
+                            <input type="checkbox"
+                                   class="patient-select"
+                                   data-patient="${escapeHtml(row.patient)}">
+                        </td>
+
+                        <td class="patient">
+                            ${escapeHtml(row.patient)}
+                        </td>
+
+
+                        <td>${formatNumber(p.depth || 0)}</td>
+
+                        ${baseCell(p, "A", ref, alt)}
+                        ${baseCell(p, "C", ref, alt)}
+                        ${baseCell(p, "G", ref, alt)}
+                        ${baseCell(p, "T", ref, alt)}
+
+                        <td>${formatNumber(p.N || 0)}</td>
+
+                        ${baseCell(p, "INS", ref, alt)}
+                        ${baseCell(p, "DEL", ref, alt)}
+
+                    </tr>
+                `;
+            });
+
+            html += `
+                    </tbody>
+                </table>
+            `;
+        }
+
+        html += '</div></div>';
+
+    });
+
+    if (!html) {
+        html = '<div class="empty">None</div>';
+    }
+
+    results.innerHTML = html;
+}
 
-				                        .sort(function (a, b) {
-
-				                            return Number(a) - Number(b);
-
-				                        })
-
-				                        .forEach(function (actualPosition) {
-
-
-				                            /*
-				                             * Le filtre position peut porter
-				                             * soit sur la région, soit sur
-				                             * la position réelle.
-				                             */
-
-				                            if (
-
-				                                positionFilter &&
-
-				                                region
-				                                    .toLowerCase()
-				                                    .indexOf(positionFilter) === -1 &&
-
-				                                actualPosition
-				                                    .toLowerCase()
-				                                    .indexOf(positionFilter) === -1
-
-				                            ) {
-
-				                                return;
-
-				                            }
-
-
-				                            const pileup =
-				                                pileups[actualPosition];
-
-
-				                            if (
-				                                anomalyOnly &&
-				                                !isAnomaly(pileup)
-				                            ) {
-
-				                                return;
-
-				                            }
-
-
-				                            rows.push({
-
-				                                patient: patient,
-
-				                                position: actualPosition,
-
-				                                pileup: pileup
-
-				                            });
-
-
-				                            /*
-				                             * On mémorise le patient.
-				                             *
-				                             * Il ne sera affiché qu'une seule
-				                             * fois dans la sélection IGV.
-				                             */
-
-				                            patients.add(patient);
-
-				                        });
-
-				                });
-
-
-				            if (rows.length === 0) {
-
-				                return;
-
-				            }
-
-
-				            html +=
-				                '<div class="position">';
-
-
-				            /*
-				             * ------------------------------------------------
-				             * Header
-				             * ------------------------------------------------
-				             */
-
-				            html +=
-				                '<div class="position-header" ' +
-
-				                'onclick="togglePosition(this.parentElement)">' +
-
-
-				                '<div>' +
-
-				                    '<div class="position-title">' +
-
-				                        escapeHtml(region) +
-
-				                    '</div>' +
-
-
-				                    '<div class="position-info">' +
-
-				                        rows.length +
-
-				                        ' ligne(s) - ' +
-
-				                        patients.size +
-
-				                        ' patient(s)' +
-
-				                    '</div>' +
-
-				                '</div>' +
-
-
-				                '<div>?</div>' +
-
-
-				                '</div>';
-
-
-				            /*
-				             * ------------------------------------------------
-				             * Contenu
-				             * ------------------------------------------------
-				             */
-
-				            html +=
-				                '<div class="position-content">';
-
-
-				            /*
-				             * ------------------------------------------------
-				             * Barre IGV
-				             * ------------------------------------------------
-				             */
-
-				            html +=
-				                '<div class="igv-toolbar">' +
-
-
-				                    '<button ' +
-
-				                        'type="button" ' +
-
-				                        'onclick="openIGV(this)">' +
-
-				                        'Open with IGV' +
-
-				                    '</button>' +
-
-
-				                    '<span class="igv-selected-count">' +
-
-				                        '0 patient sélectionné' +
-
-				                    '</span>' +
-
-
-				                    '<label class="igv-select-all">' +
-
-				                        '<input ' +
-
-				                            'type="checkbox" ' +
-
-				                            'class="select-all-patients">' +
-
-				                        'Tout sélectionner' +
-
-				                    '</label>' +
-
-
-				                '</div>';
-
-
-				            /*
-				             * ------------------------------------------------
-				             * Tableau
-				             * ------------------------------------------------
-				             */
-
-				            html +=
-				                '<table class="pileup-table">';
-
-
-				            html +=
-				                '<thead>';
-
-
-				            html +=
-				                '<tr>';
-
-
-				            html +=
-				                '<th>IGV</th>';
-
-				            html +=
-				                '<th>Patient</th>';
-
-				            html +=
-				                '<th>Position</th>';
-
-				            html +=
-				                '<th>DP</th>';
-
-				            html +=
-				                '<th>A</th>';
-
-				            html +=
-				                '<th>C</th>';
-
-				            html +=
-				                '<th>G</th>';
-
-				            html +=
-				                '<th>T</th>';
-
-				            html +=
-				                '<th>N</th>';
-
-				            html +=
-				                '<th>INS</th>';
-
-				            html +=
-				                '<th>DEL</th>';
-
-
-				            html +=
-				                '</tr>';
-
-
-				            html +=
-				                '</thead>';
-
-
-				            html +=
-				                '<tbody>';
-
-
-				            /*
-				             * ------------------------------------------------
-				             * Lignes
-				             * ------------------------------------------------
-				             */
-
-				            rows.forEach(function (row) {
-
-
-				                const p = row.pileup;
-				                const anomaly = isAnomaly(p);
-
-
-				                html +=
-				                    '<tr class="' +
-
-				                    (anomaly
-				                        ? 'anomaly'
-				                        : '') +
-
-				                    '">';
-
-
-				                /*
-				                 * Checkbox IGV
-				                 *
-				                 * IMPORTANT :
-				                 * data-patient contient le patient.
-				                 */
-
-				                html +=
-				                    '<td class="select-patient">' +
-
-				                        '<input ' +
-
-				                            'type="checkbox" ' +
-
-				                            'class="patient-select" ' +
-
-				                            'data-patient="' +
-
-				                            escapeHtml(row.patient) +
-
-				                            '">' +
-
-				                    '</td>';
-
-
-				                html +=
-				                    '<td class="patient">' +
-
-				                        escapeHtml(row.patient) +
-
-				                    '</td>';
-
-
-				                html +=
-				                    '<td>' +
-
-				                        escapeHtml(row.position) +
-
-				                    '</td>';
-
-
-				                const dp =
-				                    Number(p.depth || 0);
-
-
-				                html +=
-				                    '<td class="' +
-
-				                    (dp > 1000
-				                        ? 'depth-high'
-				                        : '') +
-
-				                    '">' +
-
-				                    formatNumber(dp) +
-
-				                    '</td>';
-
-				                html +=
-				                    baseCell(p, "A",ref,alt);
-
-
-				                html +=
-				                    baseCell(p, "C",ref,alt);
-
-
-				                html +=
-				                    baseCell(p, "G",ref,alt);
-
-
-				                html +=
-				                    baseCell(p, "T",ref,alt);
-
-
-				                html +=
-				                    '<td>' +
-
-				                    formatNumber(p.N || 0) +
-
-				                    '</td>';
-
-
-				                html +=
-				                    //'<td class="insertion">' +
-
-				                   // formatIndel(p.INS) +
-
-				                    //'</td>';
-									baseCell(p,'INS',ref,alt)
-
-
-				                html +=
-				                   // '<td class="deletion">' +
-										baseCell(p, "DEL",ref,alt)
-				                    //formatIndel(p.DEL) +
-
-				                   // '</td>';
-
-
-				                html +=
-				                    '</tr>';
-
-				            });
-
-
-				            html +=
-				                '</tbody>';
-
-
-				            html +=
-				                '</table>';
-
-
-				            html +=
-				                '</div>';
-
-
-				            html +=
-				                '</div>';
-
-				        });
-
-
-				    if (!html) {
-
-				        html =
-				            '<div class="empty">' +
-
-				            'None' +
-
-				            '</div>';
-
-				    }
-
-
-				    results.innerHTML =
-				        html;
-
-				}
 
 
 				/* ============================================================
@@ -1288,23 +1082,16 @@
 				    /*
 				     * Construction de l'URL du CGI
 				     */
+					 const url = url_path +
+					     'validation_variation/offtarget.pl?project=' +
+					     encodeURIComponent(PROJECT) ;
+				     //  "&patients=" +
+				      //  encodeURIComponent(
+				       //     patientList.join(",")
+				       // )+
+						//"&position=" +
 
-				    const url =
-				        "https://www.polyweb.fr/cgi-bin/pnitschk/" +
-				        "polymorphism-cgi//validation_variation/igv_web.pl" +
-
-				        "?project=" +
-
-				        encodeURIComponent(PROJECT) +
-
-				        "&patients=" +
-
-				        encodeURIComponent(
-				            patientList.join(",")
-				        )+
-						"&position=" +
-
-						       encodeURIComponent(position);
+						  //     encodeURIComponent(position);
 
 
 
@@ -1354,9 +1141,7 @@
 
 
 				    let cls =  "base base-" + base;
-					console.log("++"+ base+"-    " +alt+"-");							 
 					if ((base === ref)  || (base === alt)) {
-						console.log(base+" :::   "+alt);
 						if (frequency < 0.1 ){
 						cls =  "base base-ref";
 						}
