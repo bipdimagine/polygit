@@ -1,0 +1,21 @@
+steps:
+
+  - binary_depth
+  - coverage
+  - mutect-mt
+
+project_steps:
+
+
+scripts:
+
+  binary_depth:
+    script: coverage_genome.pl
+
+  coverage:
+    script: coverage.pl
+    previous: binary_depth
+
+  mutect-mt:
+    script: gatk-4/mutect-mt.pl
+    

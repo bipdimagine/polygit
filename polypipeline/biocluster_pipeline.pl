@@ -63,6 +63,9 @@ foreach my $project_name (split(",",$arg_project_name)) {
 	elsif (grep {/transcriptome_10X/} map {$_->name} @{$project->getCaptures}){
 		$yaml = "$Bin/scripts/config_pipeline/${pipeline_name}/sc_kinnex.yaml";
 	}
+	elsif ($project->isDiagnostic){
+		$yaml = "$Bin/scripts/config_pipeline/${pipeline_name}/capture.yaml";
+	}
 	else {
 		die("only genome, exome or (sc)rnaseq for now " );
 	}
@@ -106,7 +109,7 @@ foreach my $project_name (split(",",$arg_project_name)) {
 			if (not -e $patient->getFileName($step)) {
 				my $cmd = $dir_pipeline_script.$scripts->{$step}->{script}.qq{ -project=$project_name -patient=$patient_name -fork=$fork};#."&&  $Bin/bam2cram.pl -project=$project_name -patient=$patient_name -fork=$fork $stforce";
 				$cmd .= qq{ -version=$version} if $version;
-				my $hh ={cmd=>$cmd,name=>"${step}#".$project->name,type=>$patient->name,cpu=>128};
+				my $hh ={cmd=>$cmd,name=>"${step}#".$project->name,type=>$patient->name,cpu=>$fork};
 				if (exists $scripts->{$step}->{previous}){
 					my $previous_string = $scripts->{$step}->{previous};
 					foreach my $previous (split(",",$previous_string)) {
@@ -128,13 +131,31 @@ foreach my $project_name (split(",",$arg_project_name)) {
 
 	}
 	foreach my $step (@project_steps){
-		unless (-e $project->getFileName($step)  ){
-			if ($force) {
-				unlink $project->getFileName($step);
+		warn $project->getFileName($step);
+		if ($force) {
+			warn 'force';
+			my $out = $project->getFileName($step);
+			warn $out;
+			if (-e $out){
+				warn "unlink $out";
+				if (-d $out) {
+					system ("rm $out/* && rmdir $out");
+
+				}
+				else {
+					unlink $out;
+				}
+			die("Can't remove $out") if -e $out;
 			}
+			else {
+				print colored("\n => skip $step for $project_name \n",'magenta');
+			}
+			
+		}
+		unless (-e $project->getFileName($step)  ){
 			my $cmd = $dir_pipeline_script.$scripts->{$step}->{script}.qq{ -project=$project_name -fork=$fork $stforce};
 			$cmd .= qq{ -version=$version} if $version;
-			my $hh ={cmd=>$cmd,name=>"${step}#".$project->name,type=>$project->name,cpu=>128};
+			my $hh ={cmd=>$cmd,name=>"${step}#".$project->name,type=>$project->name,cpu=>$fork};
 			if (exists $scripts->{$step}->{previous}) {
 				my $previous = $scripts->{$step}->{previous};
 				if (exists $hids->{$previous}) {
