@@ -28,7 +28,7 @@ my $force = $cgi->param("force");
 my $buffer = GBuffer->new();
 my $project = $buffer->newProject( -name => $project_name );
 my $dir = $project->getVariationsDir("amplicon");
-	my $json_file = "$dir/pileup2.json";
+	my $json_file = "$dir/pileup.json";
 	unlink $json_file if $force;
 if (-e $json_file){
 
