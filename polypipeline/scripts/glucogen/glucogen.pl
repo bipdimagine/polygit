@@ -98,9 +98,17 @@ $set = $1 unless ($set);
 die('Enter a set number > 0') unless ($set > 0);
 warn 'Set '.$set;
 
+# Vérifie la release et la change en HG38_DRAGEN
+my $release = $project->genome_version;
+warn $release;
+if ($release ne 'HG38_DRAGEN') {
+	system("change_genome_release.sh -project $project_name -release HG38_DRAGEN") if (prompt("Release = $release. Change to HG38_DRAGEN ?", -yes));
+	warn $project->genome_version;
+}
+
 # Ajoute calling MT
 my @calling_methods = map{values @{$_->callingMethods}} @$patients;
-if (grep {/mutect_my/} @calling_methods != scalar @$patients) {
+if (grep {/mutect_mt/} @calling_methods != scalar @$patients) {
 	warn("Adding calling MT");
 	system("add_calling_method.sh -project=$project_name -methods=mutect_mt");
 }
@@ -299,7 +307,7 @@ if ($erreur_fork) {
 
 unless ($no_exec) {
 	print("----------DONE----------\n");
-	my $cmd_pipeline = "$Bin/../../bds_pipeline.pl -project $project_name -steps coverage,binary_depth,canvas,wisecondor,calling_wisecondor,cnvnator ";
+	my $cmd_pipeline = "$Bin/../../bds_pipeline.pl -project $project_name -steps coverage,binary_depth,canvas,wisecondor,calling_wisecondor,mutect-mt ";
 	$cmd_pipeline .= "-patients=$patient_names " if ($patient_names);
 	$cmd_pipeline .= "-force 1 " if ($force);
 	my $cmd_cache = "$Bin/../../bds_cache.pl -project $project_name";
@@ -314,7 +322,7 @@ unless ($no_exec) {
 		print($cmd_diabetome."\n");
 		$cmd_dude = "$Bin/../../bds_calling.pl -project $diabetome_project_name -patient all -steps dude" ;
 		$cmd_dude .= " -force 1" if ($force);
-		$cmd_pipeline = "$Bin/../../bds_pipeline.pl -project $project_name -steps coverage,binary_depth ";
+		$cmd_pipeline = "$Bin/../../bds_pipeline.pl -project $project_name -steps coverage,binary_depth,mutect-mt ";
 		$cmd_pipeline .= "-force 1 " if ($force);
 		$cmd_cache =~ s/$project_name/$diabetome_project_name/;
 	}
