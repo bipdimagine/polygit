@@ -1281,11 +1281,22 @@
 	    		$('#'+name).bootstrapTable();
 			}
 	    	
-			function goto_dejavu(value,pname,is_in_this_run) {
+			function goto_dejavu(value,release) {
+				if (!release) { release = 'HG38'; }
 				value = value.replaceAll(" ", "");
-				var url = "poly_variants.html?variant=" + value;
-				url += '&release=HG38';
+				var url = "./poly_variants.html?variant=" + value;
+				url += '&release='+release;
 				window.open(url);
+			}
+
+			function goto_dejavu_solo_hg19() {
+				var varId = document.getElementById("select_variant").value;
+				return goto_dejavu(varId, 'HG19');
+			}
+
+			function goto_dejavu_solo_hg38() {
+				var varId = document.getElementById("select_variant").value;
+				return goto_dejavu(varId, 'HG38');
 			}
 
 			function collapse_all(names,labels){
@@ -1603,9 +1614,40 @@
 						<b><i class="fa fa-sign-in"></i> <span style="margin-left: 5px;color:white;" id="span_login"></span></b>
 					</button>
 		        </div>
+			
+		
+	            
+		        <div class="p-4">
+		        	<center><h6 class="logo-text fw-bold mb-0">DEJAVU VARIANT</h6></center>
+		        	<center>
+			        	<table>
+							<tr>
+			                	<td>
+									<div class="hide-on-collapse" style="margin-top: 15px;">
+						    			<form>
+										    <input style="width:140px;font-size:12px;" type="string" id="select_variant" name="select_variant" placeholder="6-160548507-A-T">
+										</form>
+									</div>
+								</td>
+							</tr>
+			            	<tr>
+								<td>
+									<button class="btn btn-outline-secondary hide-on-collapse" onClick='goto_dejavu_solo_hg19();' style="margin-top:10px;background-color:#292E49;color:white;font-size:12px;">
+										<b>DejaVu<br>HG19</b>
+									</button>	
+									<button class="btn btn-outline-secondary hide-on-collapse" onClick='goto_dejavu_solo_hg38();' style="margin-top:10px;background-color:#292E49;color:white;font-size:12px;">
+										<b>DejaVu<br>HG38</b>
+									</button>		                	
+								</td>
+							</tr>
+						</table>
+					<center>
+		        	<br>
+		        </div>
+		        
 		
 		        <div class="nav flex-column overflow-auto" style="height:80vh;">
-		            
+	            	<center><h6 class="logo-text fw-bold mb-0">DEJAVU GENES</h6></center>
 		            <a href="#" class="sidebar-link text-decoration-none p-3">
 		                <i class="fas fa-gear me-3 hide-on-collapse" style="color:white;" onClick="show_hide_filters('div_filters_annot');"></i>
 		                <span class="hide-on-collapse" onClick="show_hide_filters('div_filters_annot');" style="color:white;">Annotations</span>
