@@ -327,7 +327,9 @@ function formatDejavu(value){
 		varId = tmp[0];
 	}
 	else { varId = mySplitResult[1]; }
-	var url = "../polydejavu/dejavu.html?input=" + varId + "&origin_project=" + param('project');
+	var url = "./poly_variants.html?variant=" + varId + "&origin_project=" + param('project');
+	//return "<button style='font-size:9px;" onClick=\"open_dejavu_infos('" + varId + "');\">" + mySplitResult[0] + "</button>";
+	
 	return "<a href='"+url+"' target='_blank'>"+mySplitResult[0]+"</a>";
 }
 
