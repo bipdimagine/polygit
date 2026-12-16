@@ -1,0 +1,33 @@
+steps:
+
+  - binary_depth
+  - wisecondor
+  - calling_wisecondor
+  - canvas
+  - mutect-mt
+
+project_steps:
+
+
+scripts:
+
+  binary_depth:
+    script: coverage_genome.pl
+
+  coverage:
+    script: coverage.pl
+    previous: binary_depth
+
+  wisecondor:
+    script: wisecondor.pl
+
+  calling_wisecondor:
+    script: calling_wisecondor.pl
+    previous: wisecondor
+
+  canvas:
+    script: canvas.pl
+	
+  mutect-mt:
+    script: gatk-4/mutect-mt.pl
+    

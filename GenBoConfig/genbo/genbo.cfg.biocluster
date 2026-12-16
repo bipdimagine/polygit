@@ -166,7 +166,7 @@ python_3.8_path:/software/distrib/PYTHON/3.8/Python-3.8.20/lib/python3.8/:/softw
 #java
 java:java
 
-#align 
+#align
 bwa:/data-bipd/data-pure/software/bin.biocluster//bwa
 
 bwa2:/software/distrib/bwa-mem2/bwa-mem2-2.2.1_x64-linux/bwa-mem2
@@ -179,7 +179,7 @@ hisat2:/data-bipd/data-pure/software/bin.biocluster//hisat2
 AnnotSV:/software/distrib/AnnotSV_2.0/bin/AnnotSV
 
 # BROAD 
-gatk4:gatk
+gatk4:exec_singularity.sh gatk.sif gatk
 gatk:exec_singularity.sh gatk.sif gatk
 picard:exec_singularity.sh gatk.sif gatk
 
@@ -210,7 +210,7 @@ needleman_wunsch:/data-bipd/data-pure/software/bin.biocluster//needleman_wunsch
 bedtools:/data-bipd/data-pure/software/bin.biocluster//bedtools
 
 #sambamba
-sambamba:/data-bipd/data-pure/software/bin.biocluster//sambamba
+sambamba:/data-bipd/data-pure/software/bin.biocluster/sambamba
 
 #vcflib
 vcffirstheader:exec_singularity.sh vcflib.sif vcffirstheader

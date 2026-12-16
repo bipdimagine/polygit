@@ -1,4 +1,4 @@
-#!/usr/bin/perl
+#!/usr/bin/env perl
 use FindBin qw($Bin);
 use strict;
 use FindBin qw($Bin);
@@ -56,7 +56,7 @@ my $vcf = $patient->getVariationsFileName("mutect-mt");
 system(
 "add_calling_method.sh -project=$project_name -patient=$patient_name -method=mutect-mt"
 );
-my $gatksif = "/data-pure/software/SINGULARITY/gatk.sif";
+my $gatksif = "/data-bipd/data-pure/software/SINGULARITY/gatk.sif";
 
 my $singularity = $buffer->software("singularity-run");
 

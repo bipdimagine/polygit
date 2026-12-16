@@ -65,7 +65,7 @@ MCE::Loop::init {
 
     chunk_size => 1,
 
-    max_workers => 20,
+    max_workers => 10,
 
     gather => sub {
 
@@ -82,19 +82,16 @@ MCE::Loop::init {
     }
 
 };
-
 mce_loop {
 
     my ($mce,$patients) = @_;
 	my $patient = $patients->[0];
     my $patient_name = $patient->name;
-
     my $bam = $patient->getAlignmentFile();
-
     warn "START $patient_name : $bam\n";
 
     my $hts = Bio::DB::HTS->new(
-
+		-fasta=> $project->getGenomeFasta(),
         -bam => $bam,
 
     );
@@ -104,8 +101,8 @@ mce_loop {
     foreach my $p (@$positions) {
 
         my $region =  $p->{chr} . ":" . $p->{start} . "-" . $p->{end}.":".$p->{ref}."/".$p->{alt}.":".$p->{name};
-
-        my $r = _pileup(
+		
+        my $r = _pileup2(
 
             $p->{chr},
 
@@ -113,10 +110,11 @@ mce_loop {
 
             $p->{end},
 
-            $hts
+            $hts,
+            $p->{ref},
+            $p->{alt}
 
         );
-
         $patient_pileup{$region} = {
 
             pileup => $r
@@ -124,6 +122,7 @@ mce_loop {
         };
 
     }
+    
 
     MCE->gather({
 
@@ -132,7 +131,6 @@ mce_loop {
         data    => \%patient_pileup
 
     });
-
 } @{$project->getPatients};
 
 MCE::Loop::finish;
@@ -155,6 +153,8 @@ MCE::Loop::finish;
 #		
 #	}
 #}
+
+warn Dumper $pileup;
 
 print $cgi->header(
 
@@ -225,13 +225,13 @@ sub deletions_at_position {
     my ($alignment, $target_pos) = @_;
 
     my $ref_pos = $alignment->start;
-
+    my (@ta) = $alignment->padded_alignment;
     foreach my $op (@{$alignment->cigar_array}) {
         my ($type, $len) = @$op;
         if ($type eq 'D') {
             # On compte uniquement les délétions d'UNE base
-
-            if ($len == 1 &&
+			if (
+            #if ($len == 1 &&
 
                 $target_pos >= $ref_pos &&
 
@@ -265,10 +265,11 @@ sub deletions_at_position {
         # Sécurité : pileup peut légèrement déborder
 
         # de la région demandée.
-		
+	
         return if $pos < $start;
 
         return if $pos > $end;
+        	warn $pos;
         my $r = {
 
             A     => 0,
@@ -290,9 +291,9 @@ sub deletions_at_position {
         };
 		warn "end";
         foreach my $p (@$pileups) {
+        	
 			# next if rand() >= 0.10;
             $r->{depth}++;
-			
             # ------------------------------------------------
 
             # Délétion
@@ -327,13 +328,11 @@ sub deletions_at_position {
             # ------------------------------------------------
 
             my $alignment = $p->alignment;
-
             my $qpos = $p->qpos;
 
             my $seq = $alignment->qseq;
 
             my $base = substr($seq, $qpos, 1);
-
             $base = uc($base);
 
             if ($base eq 'A') {
@@ -393,7 +392,7 @@ sub deletions_at_position {
         # Si tu veux aussi les positions avec profondeur 0,
 
         # il faudra les initialiser avant le pileup.
-		if ($r->{depth}> 50 ){
+		if ($r->{depth}> 5 ){
         	$res{$pos} = $r;
        }
 
@@ -416,6 +415,140 @@ sub deletions_at_position {
     return \%res;
 
 }
+
+
+sub _pileup2 {
+
+    my ($chr, $start, $end, $hts,$vref,$valt) = @_;
+
+    my %res;
+
+    my $region = $chr . ":" . ($start ) . "-" . ($end);
+
+	my %counts;
+	my $cp;
+	$hts->pileup($region, sub {
+    my ($seqid, $pos, $pileups) = @_;
+	 return if $pos < $start;
+    foreach my $p (@$pileups) {
+
+        my $alignment = $p->alignment;
+  		my $read_id = $alignment->qname;
+
+        next if $seen{$read_id}++;
+        my $motif = get_padded_motif(
+            $alignment,
+            $pos,
+            length($vref)
+        );
+
+        next unless defined $motif;
+        $counts{$motif}++;
+        $cp ++;
+        warn $cp if $cp % 10000 == 0;
+    }
+    
+});
+ 
+ 
+if  (length($vref) == 1){
+	  my $r = {
+
+            A     => 0,
+
+            T     => 0,
+
+            C     => 0,
+
+            G     => 0,
+
+            N     => 0,
+
+            INS => 0,
+
+            DEL   => 0,
+
+            depth => 0,
+
+        };
+        foreach my $motif (sort { $counts{$b} <=> $counts{$a} } keys %counts) {
+        	
+        	 $r->{$motif} =  $counts{$motif};
+        	 $r->{DEL} = delete  $r->{$motif} if $motif eq "-";
+        	  
+        }
+        $r->{depth} = $cp;
+        return $r;
+      
+}
+
+else {
+		  my $r;
+        
+        $r->{$vref} =  delete $counts{$vref};
+        $r->{$valt} =  delete $counts{$valt};
+        $r->{depth} =  $cp;
+        my $max;
+        my $other;
+         
+        foreach my $motif (sort { $counts{$b} <=> $counts{$a} } keys %counts) {
+        	$other +=  $counts{$motif};
+        	unless ($max) {
+        		$max = $motif.":".$counts{$motif};
+        	}
+        	  
+        }
+        $r->{depth} = $cp;
+        $r->{other} = $other;
+        $r->{max} = $max;
+        return $r;
+}
+
+foreach my $motif (sort { $counts{$b} <=> $counts{$a} } keys %counts) {
+    print "$motif\t$counts{$motif}\n";
+}
+die();
+
+}
+
+
+sub get_padded_motif {
+    my ($alignment, $pos, $length) = @_;
+
+    my ($ref, $matches, $query) = $alignment->padded_alignment;
+
+    my $first_base = index($ref, substr($ref, $ref =~ /[^-]/ ? $-[0] : 0, 1));
+    return undef if $first_base < 0;
+
+    my $start = $first_base + ($pos - $alignment->start);
+
+    return undef if $start < 0;
+
+    my $motif = '';
+    my $nb_ref = 0;
+    my $end = $pos + $length - 1;
+
+    for (my $i = $start; $i < length($ref); $i++) {
+
+        my $r = substr($ref, $i, 1);
+        my $q = substr($query, $i, 1);
+
+        if ($r eq '-') {
+            $motif .= $q if $nb_ref > 0 && $nb_ref < $length;
+            next;
+        }
+
+        $motif .= $q;
+        $nb_ref++;
+
+        last if $nb_ref == $length;
+    }
+
+    return undef if $nb_ref != $length;
+
+    return $motif;
+}
+
 
 sub read_bed {
 	my ($bed_file) = @_;

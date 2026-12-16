@@ -2215,7 +2215,13 @@ sub getFileName {
 		elsif ($step eq "calling_wisecondor") {
 			return $self->project->getVariationsDir("wisecondor")."/".$self->name."_aberrations.bed.gz";
 		}
+		elsif ($step eq "canvas") {
+			return $self->vcfFileName($step);#->$project->getVariationsDir($step).$self->name.'.vcf.gz';
+		}
 		elsif ($step eq "deepvariant" or $step eq "melt" or $step eq "duplicate_region_calling" or $step =~ /freebayes/i or $step eq "sawfish" or $step eq "spectre" or $step eq "hificnv") {
+			return $self->vcfFileName($step);
+		}
+		elsif ($step eq "mutect-mt") {
 			return $self->vcfFileName($step);
 		}
 		elsif ($step eq "pbmm2" or $step eq "dragen-align" or $step eq "bwa") {

@@ -1,4 +1,4 @@
-#!/usr/bin/perl
+#!/usr/bin/env perl
 use FindBin qw($Bin);
 use strict;
 
@@ -189,7 +189,7 @@ foreach my $chr_name (@chrs) {
 }
 close TOTO;
 
-run("$bgzip -f $output;");
+run("$bgzip -f $output -@ $fork;");
 system("chmod a+w $outputgz");
 run(" $tabix -f -s 1 -b 2 -e 2  $outputgz");
 

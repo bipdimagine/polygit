@@ -99,17 +99,12 @@ my @sel = $dbh->selectall_array('SELECT name FROM PolyprojectNGS.patient WHERE r
 #warn 'Patients in this run: '."\n\t".. join("\n\t",  map {$_->[0]} @sel);
 my $patient_names = join(',',map {$_->[0]} @sel);
 
+my $atac;
 
 	
 my $config = XMLin("$bcl_dir/RunInfo.xml", KeyAttr => { reads => 'Reads' }, ForceArray => [ 'reads', 'read' ]);
 my $lane_count = $config->{Run}->{FlowcellLayout}->{LaneCount};
 	
-my $samplesheet = $bcl_dir."SampleSheetSC.csv";
-my $outcsv_headers;
-#push(@$outcsv_headers, ["[Header]"],["FileFormatVersion","2"],["[BCLConvert_Settings]"],["CreateFastqForIndexReads","0"],["TrimUMI","0"],["[BCLConvert_Data]"]);
-push(@$outcsv_headers, ["[Settings]"],["CreateFastqForIndexReads","0"],["[Data]"]) unless ($run->sequencing_method eq 'atac');
-push(@$outcsv_headers, ["[Settings]"],["CreateFastqForIndexReads","1"],["TrimUMI","0"],["[Data]"]) if ($run->sequencing_method eq 'atac');
-
 
 my $outcsv;
 my $nb_index;
@@ -124,6 +119,7 @@ foreach my $project (@$projects){
 	my $patpool = [];
 	my $multi = 0;
 	foreach my $patient (@$patients) {
+		$atac = 1 if ($patient->somatic_group =~ /atac|arc/i or grep {/atac|arc/i} $patient->getSampleProfile or $run->sequencing_method eq 'atac');
 		$multi = 1 if ($patient->barcode2 =~ /^BC00\d$|^OB[1-4]$|^CMO\d{3}$|^TotalSeq/ or $patient->family =~ /^pool/i or $patient->getSampleProfile =~ /flex$/);
 		push(@$patpool,$patient) unless (exists $hpool->{$patient->barcode});
 		$hpool->{$patient->barcode} ++;
@@ -237,6 +233,11 @@ foreach my $project (@$projects){
 	}
 }
 
+my $samplesheet = $bcl_dir."SampleSheetSC.csv";
+my $outcsv_headers;
+#push(@$outcsv_headers, ["[Header]"],["FileFormatVersion","2"],["[BCLConvert_Settings]"],["CreateFastqForIndexReads","0"],["TrimUMI","0"],["[BCLConvert_Data]"]);
+push(@$outcsv_headers, ["[Settings]"],["CreateFastqForIndexReads","0"],["[Data]"]) unless ($atac);
+push(@$outcsv_headers, ["[Settings]"],["CreateFastqForIndexReads","1"],["TrimUMI","0"],["[Data]"]) if ($atac);
 push(@$outcsv_headers, ["Lane","Sample_ID","Sample_Name","I7_Index_ID","index","Sample_Project"]) if ($nb_index == 1);
 push(@$outcsv_headers, ["Sample_ID","Sample_Name","I7_Index_ID","index","I5_Index_ID","index2","Sample_Project"]) if ($nb_index == 2);
 unshift(@$outcsv, @$outcsv_headers);
@@ -246,16 +247,16 @@ warn 'Sample Sheet: '.$samplesheet;
 
 my $cmd = "$Bin/../../../dragen/scripts/dragen_demultiplex.pl -project=$projectNames -mismatch=$mismatch -sc -delete";
 #my $cmd = "dragen_demultiplex.sh -project=$projectNames -mismatch=$mismatch -sc -delete";
-$cmd .= " -keep_umi -fastq_index" if ($run->sequencing_method eq 'atac');
+$cmd .= " -keep_umi -fastq_index" if ($atac);
 warn $cmd;
-if ($run->sequencing_method eq 'atac') {
+if ($atac) {
 	print colored("For scATACseq, use mask ", 'bold');
 	print colored("Y50;I8;U16;Y50", 'bold red'), "\n";
 }
-elsif ($run->sequencing_method eq 'arc') {
-	print colored("For scATACseq, use mask ", 'bold');
-	print colored("Y50;I8;U24;Y49", 'bold red'), "\n";
-}
+#elsif ($run->sequencing_method eq 'arc') {
+#	print colored("For scATACseq, use mask ", 'bold');
+#	print colored("Y50;I8;U24;Y49", 'bold red'), "\n";
+#}
 my $exit = system ($cmd) unless ($no_exec);
 confess("ERROR $cmd") if ($exit);
 
