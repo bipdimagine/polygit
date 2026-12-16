@@ -132,6 +132,7 @@ foreach my $g (@{$var->getGenes()}) {
 	my $html_tr;
 	$html_tr .= "<div style='border: double 1px black;background-color:#7FAB5E;color:white;text-align:left;font-size:13px;>'><span style='padding-left:15px;'><b>".$g->external_name().'</b>  <i>'.$g->id().'</i>'.'</span></div>'; 
 	$html_tr .= $print_html->transcripts();
+	$html_tr .= "</div>";
 	push(@l_html_tr, $html_tr);
 }
 $h->{html_transcripts} = join("<br>", @l_html_tr);
