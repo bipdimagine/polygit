@@ -5204,7 +5204,8 @@ sub star_align {
 	
 	#dir_pipeline/$patient_name"."Aligned.sortedByCoord.out.bam
 	#system("mkdir -p $dir_prod;chmod a+rwx $dir_prod") unless -e $dir_prod;
-	my $fileout = "$dir_pipeline/$name".".Aligned.sortedByCoord.out.bam";
+	#my $fileout = "$dir_pipeline/$name".".Aligned.sortedByCoord.out.bam";
+	my $fileout = $self->patient()->getBamFileName("star");
 
 
 	my $ppn = 20 ;
