@@ -56,7 +56,8 @@ if ($variant =~ /-/) {
 	}
 	$chr_id = $lTmp[0];
 	$pos = $lTmp[1];
-	$ref_allele = $lTmp[2],
+	$ref_allele = $lTmp[2];
+	$alt_allele = $lTmp[3];
 }
 elsif ($variant =~ /_/) {
 	($chr_id, $pos, $ref_allele, $alt_allele) = split('_', $variant);
@@ -66,21 +67,32 @@ my $chr = $project->getChromosome($chr_id);
 my $var = $project->_newVariant($variant);
 my $theoric_ref = $chr->getSequence($pos, $pos);
 
-
-
 my $h;
 $h->{span_release} = $release;
 $h->{id} = $var->id();
 $h->{span_gnomad_id} = $var->name();
-if (not $theoric_ref eq $ref_allele) {
-	$h->{html_error} = "<span style='font-size:20px;color:red;'><b>ERROR</b>: FOUND reference allele $theoric_ref at position $chr_id:$pos ($release)</span>";
-	$h->{html_error} .= "<br><br><span style='font-size:20px;'>Perhaps you would like the following variant: <b>$chr_id-$pos-<span style='color:green;font-size:24px;'>$theoric_ref</span>-$alt_allele</b> ?</span>";
-	my $json_encode = encode_json $h;
-	print ".\",";
-	$json_encode =~ s/{//;
-	print $json_encode;
-	exit(0);
-} 
+if (length($ref_allele) > length($alt_allele)) {
+	if (not $theoric_ref eq $alt_allele) {
+		$h->{html_error} = "<span style='font-size:20px;color:red;'><b>ERROR</b>: FOUND reference allele $theoric_ref at position $chr_id:$pos ($release)</span>";
+		$h->{html_error} .= "<br><br><span style='font-size:20px;'>Perhaps you would like the following variant: <b>$chr_id-$pos-$theoric_ref...-<span style='color:green;font-size:24px;'>$theoric_ref</span></b> ?</span>";
+		my $json_encode = encode_json $h;
+		print ".\",";
+		$json_encode =~ s/{//;
+		print $json_encode;
+		exit(0);
+	}
+}
+else {
+	if (not $theoric_ref eq $ref_allele) {
+		$h->{html_error} = "<span style='font-size:20px;color:red;'><b>ERROR</b>: FOUND reference allele $theoric_ref at position $chr_id:$pos ($release)</span>";
+		$h->{html_error} .= "<br><br><span style='font-size:20px;'>Perhaps you would like the following variant: <b>$chr_id-$pos-<span style='color:green;font-size:24px;'>$theoric_ref</span>-$alt_allele</b> ?</span>";
+		my $json_encode = encode_json $h;
+		print ".\",";
+		$json_encode =~ s/{//;
+		print $json_encode;
+		exit(0);
+	}
+}
 $h->{span_genomic_rocks_id} = $var->genomic_rocksdb_id();
 
 my $vp = PolyviewerVariant->new();
@@ -120,10 +132,7 @@ foreach my $g (@{$var->getGenes()}) {
 	my $html_tr;
 	$html_tr .= "<div style='border: double 1px black;background-color:#7FAB5E;color:white;text-align:left;font-size:13px;>'><span style='padding-left:15px;'><b>".$g->external_name().'</b>  <i>'.$g->id().'</i>'.'</span></div>'; 
 	$html_tr .= $print_html->transcripts();
-	
-	#$html_tr =~ s/max-height:500px;/height:350px;/;
-	$html_tr =~ s/max-height:500px;//;
-	$html_tr =~ s/max-height:150px;//g;
+	$html_tr .= "</div>";
 	push(@l_html_tr, $html_tr);
 }
 $h->{html_transcripts} = join("<br>", @l_html_tr);

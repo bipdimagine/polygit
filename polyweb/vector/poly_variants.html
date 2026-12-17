@@ -525,6 +525,12 @@
             var list_panels = [];
             
             var username, pwd, project_name;
+            
+            if (param("origin_project")) {
+            	project_name = param("origin_project");
+            	projectName = param("origin_project");
+            }
+            
             var use_session_id = '';
             $(document).ready(function () {
 	            setTimeout(function() {
@@ -554,7 +560,10 @@
 	    	
 			function checkPassword(cookie_user, cookie_pwd) {
 	    		dijit.byId('login').hide();
-	    		launch_variant();
+	    		var origin_project = param('origin_project');
+	    		if (!origin_project) {
+	    			launch_variant();
+    			}
 				document.getElementById("span_login").innerHTML = "<img src='../images/polyicons/wait18trans.gif' align='absmiddle'>";
 				var this_username, this_pwd;
 				if (cookie_user && cookie_pwd) {
@@ -565,12 +574,30 @@
 					this_username = document.getElementById("username").value;
 					this_pwd = document.getElementById("passwd").value;
 				}
-				var urlpasswd = url_listProject + "?type=login&pwd=" + this_pwd + "&login=" + this_username + "&action=check_have_projects";
+				var urlpasswd = url_listProject + "?type=login&pwd=" + this_pwd + "&login=" + this_username;
+				
+				if (origin_project) {
+					urlpasswd += "&action=list&project=" + origin_project + "&viewer=polyViewer";
+				}
+				else {
+					urlpasswd += "&action=check_have_projects";
+				}
+				
 			    $.getJSON( urlpasswd, function( data ) {
 			    	var i = 0;
 			    	$.each( data.items, function( key, val ) { i++; });
 			    	//dijit.byId('waiting').hide();
 			    	if (i > 0) {
+			    		if (origin_project) {
+			    			for (i=0;i<data.items.length;i++) {
+			    				var item = data.items[i];
+			    				if (item.name == origin_project) {
+			    					var genome = item.genome
+			    					release = item.genome;
+			    					launch_variant();
+			    				}
+			    			}
+		    			}
 			    		ok_login(this_username, this_pwd);
 			    	}
 			    	else { error_login(); }
@@ -635,7 +662,7 @@
 				    			var last_patient_name = list_tmp[1];
 				    			var last_patient_url = list_tmp[2];
 				    			var var_locus = list_tmp[3];
-				    			launch_web_igv_js(last_project_name,last_patient_name,last_patient_url,var_locus);
+				    			//launch_web_igv_js(last_project_name,last_patient_name,last_patient_url,var_locus);
 			    			}
 			    		}
   					});

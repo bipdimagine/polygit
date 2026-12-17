@@ -679,10 +679,10 @@ var AllTranscripts = new Array();
          
       }
       
-	 function goto_dejavu(vid,pname){
-		var a = document.getElementById('url_dejavu_var');
-		a.href = url_dejavu + "?input=" + vid;
-		return open_dejavu_infos(vid,pname);
+	function goto_dejavu(vid,pname){
+		var url = "./vector/poly_variants.html?variant=" + vid + "&origin_project=" + projectName;
+		var win = window.open(url, '_blank');
+		win.focus();
 	}
 
 	/* function byPatientDude(patient,level){

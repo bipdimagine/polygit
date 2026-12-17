@@ -189,7 +189,7 @@ sub update_deja_vu {
 		my $nb_patient= $v->exome_patients();
 		my $ho = $v->exome_patients_ho();
 		my $he = $nb_patient - $ho;
-			$d->{bipd_db} = $nb_project."/".$nb_patient."\nho:$ho,he:$he|".$d->{id};
+			$d->{bipd_db} = $nb_project."/".$nb_patient."\nho:$ho,he:$he|".$v->gnomad_id;
 	}
 #	die;
 
