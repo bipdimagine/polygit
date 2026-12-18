@@ -2312,8 +2312,7 @@ sub rnaseq_metrics {
 #"$java -jar $picard  CollectRnaSeqMetrics I=$filein O=$fileout REF_FLAT=$refFlat STRAND=FIRST_READ_TRANSCRIPTION_STRAND $opt  ";
 
 	my $bin_dev = $self->script_dir;
-	my $version = $self->patient()->project->genome_version();
-	my $cmd = "perl $bin_dev/metrics_rnaseq.pl -project=$project_name -patient=$name -fork=$ppn -version=$version ";
+	my $cmd = "perl $bin_dev/rnaseq_metrics.pl -project=$project_name -patient=$name -fork=$ppn ";
 	my $type     = "metrics";
 	my $stepname = $self->patient->name . "@" . $type;
 	my $job_bds  = job_bds_tracking->new(
@@ -5508,6 +5507,60 @@ sub bigwig {
 	}
 	return ($fileout);
 }
+
+
+sub count_featureCounts {
+	my ( $self, $hash ) = @_;
+	my $project = $self->project;
+	my $project_name = $project->name();
+	warn "!! release = ".$project->getVersion()." !!" && sleep(5) unless ($project->getVersion() =~ /HG38_CNG|MM39|DR11/);
+	my $arg = $self->argument_patient(); 
+	my $patients = $project->get_list_patients($arg);
+	my $dir_out = $project->getCountingDir("featureCounts");
+	my @bams = map {$_->getAlignFileName} @$patients;
+	my @metrics = map {$dir_out.'metrics/'.$_->name.'.metrics'} @$patients;
+	
+	my $bin_dev = $self->script_dir;
+	my $ppn = $self->nproc;
+	
+	my $cmd = "$bin_dev/../../../polypipeline/scripts/scripts_pipeline/count/featurecount.pl -genes -fork=$ppn";
+	my $fileout = $dir_out."/".$project_name.".count.genes.txt";
+	my $type = "featureCounts-genes";
+	my $stepname = $project_name."@".$type;
+	my $job_bds = job_bds->new(
+		cmd		=> [$cmd],
+		name	=> $stepname,
+		ppn		=> $ppn,
+		filein	=> [@bams,@metrics],
+		fileout	=> $fileout,
+		type	=> $type,
+		dir_bds	=> $self->dir_bds
+		);
+	$self->current_sample->add_job( {job=>$job_bds} );
+	if ($self->unforce() && -e $fileout){
+  		$job_bds->skip();
+	}
+		
+	my $cmd2 = "$bin_dev/../../../polypipeline/scripts/scripts_pipeline/count/featurecount.pl -exons";
+	my $fileout2 = $dir_out."/".$project_name.".count.exons.txt";
+	my $type2 = "featureCounts-exons";
+	my $stepname2 = $project_name."@".$type2;
+	my $job_bds2 = job_bds->new(
+		cmd		=> [$cmd2],
+		name	=> $stepname2,
+		ppn		=> $ppn,
+		filein	=> [@bams,@metrics],
+		fileout	=> $fileout2,
+		type	=> $type2,
+		dir_bds	=> $self->dir_bds
+		);
+	$self->current_sample->add_job( {job=>$job_bds2} );
+	if ($self->unforce() && -e $fileout2){
+  		$job_bds2->skip();
+	}
+	return ($filein);
+}
+
 
 
 1;
