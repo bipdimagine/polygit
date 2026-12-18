@@ -107,6 +107,16 @@ while (my $line = <$fh>) {
 		$no_gnomad = $chr_tmp->rocksdb('gnomad');
     }
     my $rocksid;
+    
+    my $cmd_remm = "tabix /data-pure/public-data/repository/HG38/remm/0.4/file/ReMM.v0.4.hg38.tsv.gz chr$this_chr38:$this_pos38-$this_pos38";
+    my $res_remm = `$cmd_remm`;
+    my ($chr_remm, $pos_remm, $res_score_remm) = split(' ',$res_remm);
+    my $score_remm = '-';
+    if ($chr_remm eq 'chr'.$this_chr38 and $pos_remm == $this_pos38) {
+    	$score_remm = $res_score_remm;
+    }
+    
+    
     if ($allele eq 'A' or $allele eq 'T' or $allele eq 'C' or $allele eq 'G') {
     	$rocksid = sprintf("%010d", $this_pos).'!'.$allele;
     	my $var_id = $chr_tmp->transform_rocksid_to_varid($rocksid);
@@ -120,10 +130,27 @@ while (my $line = <$fh>) {
 		my $h_gad = $no_gnomad->value($rocksid);
 		$h_search->{$rocksid}->{gnomad_ac} = $h_gad->{ac};
 		$h_search->{$rocksid}->{gnomad_ho} = $h_gad->{ho};
+    	$h_search->{$rocksid}->{remm} = $score_remm;
 		$h_search->{$rocksid}->{positions} = '<nobr><b>HG19</b> '.$this_chr19.'-'.$this_pos19.'</nobr><br><nobr><b>HG38</b> '.$this_chr38.'-'.$this_pos38.'</nobr>';
 		$h_search->{$rocksid}->{id} = '<nobr><b>'.uc($use_genome).'</b> '.$var_id.'</nobr>';
 		my $var = $project_tmp->_newVariant($var_id);
-		eval { $h_search->{$rocksid}->{consequence} = $var->variationTypeInterface(); };
+		eval {
+			$h_search->{$rocksid}->{consequence} = $var->variationTypeInterface();
+			$h_search->{$rocksid}->{cadd} = $var->cadd_score();
+			$h_search->{$rocksid}->{promoterAI} = '-';
+	    	$h_search->{$rocksid}->{spliceAI} = '-';
+	    	my @lSpliceAi;
+	    	my $hSpliceAI = $var->spliceAI_score($gene_tmp);
+	    	if ($hSpliceAI) {
+		    	foreach my $cat (sort keys %{$hSpliceAI}) {
+		    		push(@lSpliceAi, $cat.':'.$hSpliceAI->{$cat}) if ($hSpliceAI->{$cat} != 0);
+		    	}
+		    	$h_search->{$rocksid}->{spliceAI} = join(', ', @lSpliceAi) if scalar(@lSpliceAi) > 0;
+	    	}
+			foreach my $tr_id (keys %{$var->promoterAI()}) {
+				$h_search->{$rocksid}->{promoterAI} = $var->promoterAI->{$tr_id}->{score};
+			}
+		};
 		if ($@) { $h_search->{$rocksid}->{consequence} = '-'; }
     }
     else {
@@ -142,10 +169,28 @@ while (my $line = <$fh>) {
 			my $h_gad = $no_gnomad->value($rocksid);
 			$h_search->{$rocksid}->{gnomad_ac} = $h_gad->{ac};
 			$h_search->{$rocksid}->{gnomad_ho} = $h_gad->{ho};
+    		$h_search->{$rocksid}->{remm} = $score_remm;
 			$h_search->{$rocksid}->{positions} = '<nobr><b>HG19</b> '.$this_chr19.'-'.$this_pos19.'</nobr><br><nobr><b>HG38</b> '.$this_chr38.'-'.$this_pos38.'</nobr>';
 			$h_search->{$rocksid}->{id} = '<nobr><b>'.uc($use_genome).'</b> '.$var_id.'</nobr>';
 			my $var = $project_tmp->_newVariant($var_id);
-			eval { $h_search->{$rocksid}->{consequence} = $var->variationTypeInterface(); };
+			eval {
+				$h_search->{$rocksid}->{consequence} = $var->variationTypeInterface();
+				$h_search->{$rocksid}->{cadd} = $var->cadd_score();
+		    	my @lSpliceAi;
+		    	$h_search->{$rocksid}->{spliceAI} = '-';
+				$h_search->{$rocksid}->{promoterAI} = '-';
+		    	my $hSpliceAI = $var->spliceAI_score($gene_tmp);
+		    	if ($hSpliceAI) {
+			    	foreach my $cat (sort keys %{$hSpliceAI}) {
+			    		push(@lSpliceAi, $cat.':'.$hSpliceAI->{$cat}) if ($hSpliceAI->{$cat} != 0);
+			    	}
+		    		$h_search->{$rocksid}->{spliceAI} = join(', ', @lSpliceAi) if scalar(@lSpliceAi) > 0;
+		    	}
+				foreach my $tr_id (keys %{$var->promoterAI()}) {
+					$h_search->{$rocksid}->{promoterAI} = $var->promoterAI->{$tr_id}->{score};
+				}
+		    	
+			};
 			if ($@) { $h_search->{$rocksid}->{consequence} = '-'; }
     	}
     }
@@ -174,6 +219,10 @@ foreach my $rocks_id (sort (keys %{$h_search})) {
 			$h_found->{$rocks_id}->{ho} = $h_search->{$rocks_id}->{ho};
 			$h_found->{$rocks_id}->{gnomad_ac} = $h_search->{$rocks_id}->{gnomad_ac};
 			$h_found->{$rocks_id}->{gnomad_ho} = $h_search->{$rocks_id}->{gnomad_ho};
+			$h_found->{$rocks_id}->{cadd} = $h_search->{$rocks_id}->{cadd};
+			$h_found->{$rocks_id}->{remm} = $h_search->{$rocks_id}->{remm};
+			$h_found->{$rocks_id}->{promoterAI} = $h_search->{$rocks_id}->{promoterAI};
+			$h_found->{$rocks_id}->{spliceAI} = $h_search->{$rocks_id}->{spliceAI};
 			$h_found->{$rocks_id}->{consequence} = $h_search->{$rocks_id}->{consequence};
 			$h_found->{$rocks_id}->{patients_details}->{$project_name} = $h_res_pat->{$check_patname};
 			if (scalar keys %{$h_found->{$rocks_id}->{patients_details}} == 2) {
@@ -195,6 +244,10 @@ foreach my $rocks_id (sort keys %{$h_found}) {
 	$h->{samples_ho} = $h_found->{$rocks_id}->{ho};
 	$h->{gnomad_ac} = $h_found->{$rocks_id}->{gnomad_ac};
 	$h->{gnomad_ho} = $h_found->{$rocks_id}->{gnomad_ho};
+	$h->{cadd} = $h_found->{$rocks_id}->{cadd};
+	$h->{remm} = $h_found->{$rocks_id}->{remm};
+	$h->{promoterAI} = $h_found->{$rocks_id}->{promoterAI};
+	$h->{spliceAI} = $h_found->{$rocks_id}->{spliceAI};
 	$h->{consequence} = $h_found->{$rocks_id}->{consequence};
 	if (exists $h_found->{$rocks_id}->{patients_details}->{$project_name_1}) {
 		my $h1 = $h;
@@ -235,8 +288,12 @@ sub create_table {
 	$out .= qq{<th data-field="2" data-sortable="true" data-filter-control="input" data-filter-control-placeholder="">Positions</th>};
 	$out .= qq{<th data-field="3" data-sortable="true" data-filter-control="input" data-filter-control-placeholder="">Var ID</th>};
 	$out .= qq{<th data-field="4" data-sortable="true" data-filter-control="select">He / Ho</th>};
+	$out .= qq{<th data-field="15" data-sortable="true">REMM</th>};
 	$out .= qq{<th data-field="5" data-sortable="true">gAC</th>};
 	$out .= qq{<th data-field="6" data-sortable="true">gHo</th>};
+	$out .= qq{<th data-field="12" data-sortable="true">CADD</th>};
+	$out .= qq{<th data-field="13" data-sortable="true">PromoterAI</th>};
+	$out .= qq{<th data-field="14" data-sortable="true">SpliceAI</th>};
 	$out .= qq{<th data-field="7" data-sortable="true">DV</th>};
 	$out .= qq{<th data-field="8" data-sortable="true">DV Ho</th>};
 	$out .= qq{<th data-field="9">Ratio</th>};
@@ -252,8 +309,12 @@ sub create_table {
 		$out .= "<td>".$h->{positions}."</td>";
 		$out .= "<td>".$h->{id}."</td>";
 		$out .= "<td>".$h->{heho}."</td>";
+		$out .= "<td>".$h->{remm}."</td>";
 		$out .= "<td>".$h->{gnomad_ac}."</td>";
 		$out .= "<td>".$h->{gnomad_ho}."</td>";
+		$out .= "<td>".$h->{cadd}."</td>";
+		$out .= "<td>".$h->{promoterAI}."</td>";
+		$out .= "<td>".$h->{spliceAI}."</td>";
 		$out .= "<td>".$h->{samples_he}."</td>";
 		$out .= "<td>".$h->{samples_ho}."</td>";
 		$out .= "<td>".$h->{ratio}."</td>";
