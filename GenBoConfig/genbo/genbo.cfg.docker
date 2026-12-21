@@ -11,6 +11,7 @@ pw:mypolyweb
 polyweb_root://www.polyweb.fr/
 polyweb_NGS:NGS/
 polyweb_ROCKS:HG38/
+igv_url:
 [dragen]
 ip:10.1.2.10
 
