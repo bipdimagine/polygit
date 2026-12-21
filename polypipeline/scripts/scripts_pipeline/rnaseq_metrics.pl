@@ -11,6 +11,7 @@ use Data::Dumper;
 use GBuffer;
 use file_util;
 use autodie qw(system);
+use File::Path qw(make_path);
 
 my $projectName;
 my $version;
@@ -39,7 +40,7 @@ my $opt = "";
 $opt = "RIBOSOMAL_INTERVALS=$rRNA_file" if (-e $rRNA_file);
 
 my $dir_out = $project->getCountingDir("featureCounts") . "/metrics/";
-system("mkdir $dir_out --mode 777 $dir_out") unless (-e $dir_out);
+make_path($dir_out, { mode => 0777 }) unless (-d $dir_out);
 my $fileout = $dir_out . "$patient_name.metrics";
 
 my $picard = $project->buffer->software("picard");

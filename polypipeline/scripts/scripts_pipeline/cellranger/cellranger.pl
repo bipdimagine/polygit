@@ -53,7 +53,7 @@ my $help;
 
 GetOptions(
 	'project=s'													=> \$projectName,
-	'patients=s'												=> \$patients_name,
+	'patients=s{1,}'											=> \@$patients_name,
 	'steps=s{1,}'												=> \@steps,
 #	'lane|nb_lane=i'											=> \$lane,
 	'mismatches=i'												=> \$mismatch,
@@ -88,6 +88,7 @@ die("cpu must be in [1;$max_cpu], given $cpu") unless ($cpu > 0 and $cpu <= $max
 
 my $project = $buffer->newProject( -name => $projectName , -version => $project_version);
 my $all_patients = $project->getPatients;
+$patients_name = join(',',@$patients_name);
 my $patients = $project->get_only_list_patients($patients_name);
 die("No patient in project $projectName") unless ($patients);
 @$patients = sort {$a->name cmp $b->name} @$patients;
@@ -216,6 +217,7 @@ if (grep(/count|^all$|velocyto/i, @steps) and $choose_transcriptome){
 }
 warn Dumper $htranscriptome;
 
+
 	
 #------------------------------
 # DRAGEN DEMULIPLEXAGE
@@ -336,12 +338,14 @@ if (grep(/count|^all$/i, @steps)){
 		my $bc = $patient->barcode;
 		my $fastq_files = $patient->fastqFiles();
 		my @fastq_files = map {values %$_} @$fastq_files;
-		$fastq_files[0] =~ /^($pname|$bc).*\.fastq\.gz$/ || confess ("Can't determine sample id in fastq name");
+		my $ids = "$pname";
+		$ids .= "|$bc" if $bc;
+		$fastq_files[0] =~ /(?:^|\/)($ids).*\.fastq\.gz$/ || confess ("Can't determine sample id in fastq name\n".$fastq_files[0]);
 		my $id = $1;
 		$fastq_id->{$pname} = $id;
 		confess ("Fastq file names (sample $pname) must follow the following naming convention: [Sample ID]_S1_L00[Lane Number]_[Read Type]_001.fastq.gz"
 			 ."\n".Dumper \@fastq_files)
-			unless (scalar (grep {/${$fastq_id}_S\d*_L\d{3}_[IR][123]_\d{3,}\.fastq\.gz$/} @fastq_files) == scalar @fastq_files);
+			unless (scalar (grep {/${id}_S\d*_L\d{3}_[IR][123]_\d{3,}\.fastq\.gz$/} @fastq_files) == scalar @fastq_files);
 	}
 	
 	# Vérifie que le pipeline n'ait pas déjà tourné : check si web_summary existe
@@ -350,11 +354,9 @@ if (grep(/count|^all$/i, @steps)){
 		my $pname = $patient->name;
 		my $group = $patient->somatic_group;
 		next if ($group =~ /adt/i);
-		my $file_out = "$dir$pname/web_summary.html"; # if ($group =~ /exp|nuclei/i);
-#		$file_out = "$dir$pname/vloupe.vloupe" if ($group =~ /vdj/i);
+		my $file_out = "$dir$pname/web_summary.html";
 		if (-e  $file_out and not $force) {
-			warn "NEXT: $pname pipeline already completed: web_summary already exists"; # if ($group =~ /exp|nuclei|atac|arc/i);
-#			warn "NEXT: $pname pipeline already completed: vloupe already exists" if ($group =~ /vdj/i);
+			warn "NEXT: $pname pipeline already completed: web_summary already exists";
 			@$patients = grep{ $_->name ne $pname } @$patients;
 		}
 	}
@@ -447,10 +449,10 @@ if (grep(/count|^all$/i, @steps)){
 			my $fastq = $e->getSequencesDirectory;
 			my $transcriptome = $index;
 			confess("'$transcriptome' doesn't exists") unless (-e $transcriptome);
-			$transcriptome = (qx/realpath $index/) if (-l $index);
-			chomp $transcriptome;
+			$transcriptome = (qx/realpath $transcriptome/) if (-l $transcriptome);
 			$transcriptome = '/data-bipd/data-pure/public-data/10X/HG38/refdata-gex-GRCh38-2020-A' if ($project->description =~ /at?traction/i);
 			$transcriptome = $htranscriptome->{gex} if ($choose_transcriptome);
+			chomp $transcriptome;
 			my $cmd = "cd $tmp && $exec count --id=$name --sample=".$fastq_id->{$name}." --fastqs=$fastq --create-bam=$create_bam --transcriptome=$transcriptome --jobmode slurm ";
 			$cmd .= " --include-introns true " if ($type eq "nuclei" or lc($group) eq "nuclei"); # true par défaut
 			$cmd .= " --chemistry ".$e->getChemistry." " if ($force_chem);
@@ -479,8 +481,12 @@ if (grep(/count|^all$/i, @steps)){
 			my $lib_file = $dir.$name."_library.csv";
 			open(LIB,">$lib_file") or die "impossible $lib_file";
 			my @adt = grep {$_->family() eq $efam && uc($_->somatic_group()) eq "ADT"} @{$patients};
-			confess ("no associated ADT library") unless scalar(@adt) ;
-			next() if scalar(@adt == 0) ; 
+			unless (scalar(@adt)) {
+				warn ("no associated ADT library:\n\t". join ("\n\t", map {$_->name.' -> '.$_->family.' -> '.$_->somatic_group} sort {$a->family cmp $b->family} @$patients)."\n" );
+				die unless(prompt("Continue ? ",-yes_no, -1));
+				next(); 
+			}
+			
 			my $adt_name = $adt[0]->name();
 			my $lib = "fastqs,sample,library_type\n".$tmp.'fastq/,'.$fastq_id->{$name}.",Gene Expression\n";
 			$lib .= $tmp.'fastq/'.",".$adt_name.",Antibody Capture\n";
@@ -488,7 +494,7 @@ if (grep(/count|^all$/i, @steps)){
 			close(LIB);
 			my $transcriptome = $index;
 			confess("'$transcriptome' doesn't exists") unless (-e $transcriptome);
-			$transcriptome = qx/realpath $index/ if (-l $index);
+			$transcriptome = qx/realpath $transcriptome/ if (-l $transcriptome);
 			chomp $transcriptome;
 			$transcriptome = $htranscriptome->{gex} if ($choose_transcriptome);
 			my $cmd = "cd $tmp && $exec count --id=$name --feature-ref=$feature_ref --transcriptome=$transcriptome  --libraries=$lib_file --create-bam=$create_bam --jobmode slurm ";
@@ -519,7 +525,7 @@ if (grep(/count|^all$/i, @steps)){
 			my $fastq = $v->getSequencesDirectory;
 			my $transcriptome = $index.'_vdj';
 			confess("'$transcriptome' doesn't exists") unless (-e $transcriptome);
-			$transcriptome = qx/realpath $index"_vdj"/ if (-l $index);
+			$transcriptome = qx/realpath $transcriptome/ if (-l $transcriptome);
 			chomp $transcriptome;
 			$transcriptome = $htranscriptome->{vdj} if ($choose_transcriptome);
 			my $cmd = "cd $tmp && cellranger vdj --sample=".$fastq_id->{$name}." --id=$name --fastqs=$fastq --reference=$transcriptome --jobmode slurm ";
@@ -648,7 +654,7 @@ if (grep(/count|^all$/i, @steps)){
 			my $fastq = $s->getSequencesDirectory;
 			my $transcriptome = $index;
 			confess("'$transcriptome' doesn't exists") unless (-e $transcriptome);
-			$transcriptome = qx/realpath $index/ if (-l $index);
+			$transcriptome = qx/realpath $transcriptome/ if (-l $transcriptome);
 			chomp $transcriptome;
 			$transcriptome = $htranscriptome->{gex} if ($choose_transcriptome);
 			
@@ -736,7 +742,7 @@ if (grep(/count|^all$/i, @steps)){
 #			$exec = "cellranger-atac" if $type eq "atac";
 			my $transcriptome = $index.'_atac';
 			confess("'$transcriptome' doesn't exists") unless (-e $transcriptome);
-			$transcriptome = qx/realpath $index"_atac"/ if (-l $index);
+			$transcriptome = qx/realpath $transcriptome/ if (-l $transcriptome);
 			chomp $transcriptome;
 			$transcriptome = '/data-bipd/data-pure/public-data/10X/HG38/refdata-cellranger-arc-GRCh38-2020-A-2.0.0' if ($project->description =~ /at?traction/i);
 			$transcriptome = $htranscriptome->{atac} if ($choose_transcriptome);
@@ -765,7 +771,7 @@ if (grep(/count|^all$/i, @steps)){
 			my $egroup = uc($e->somatic_group());
 			my $transcriptome = $index;
 			confess("'$transcriptome' doesn't exists") unless (-e $transcriptome);
-			$transcriptome = qx/realpath $index/ if (-l $index);
+			$transcriptome = qx/realpath $transcriptome/ if (-l $transcriptome);
 			chomp $transcriptome;
 			$transcriptome = $htranscriptome->{gex} if ($choose_transcriptome);
 			my $lib_file = $dir."/".$ename."_multi.csv";
@@ -810,7 +816,7 @@ if (grep(/count|^all$/i, @steps)){
 			my $ename = $exp[0]->name();
 			my $transcriptome = $index.'_arc';
 			confess("'$transcriptome' doesn't exists") unless (-e $transcriptome);
-			$transcriptome = qx/realpath $index"_arc"/ if (-l $index);
+			$transcriptome = qx/realpath $transcriptome/ if (-l $transcriptome);
 			chomp $transcriptome;
 			$transcriptome = $htranscriptome->{atac} if ($choose_transcriptome);
 			
@@ -833,7 +839,7 @@ if (grep(/count|^all$/i, @steps)){
 	}
 
 
-	my $cmd2 = "cat $dir/jobs*.txt | run_cluster.pl -cpu=1"; # -name $projectName";
+	my $cmd2 = "cat $dir/jobs*.txt | run_cluster.pl -cpu=1 ";
 	$cmd2 .= "-begin $begin " if $begin;
 	warn $cmd2;
 	sleep(5) unless ($no_exec);
@@ -892,8 +898,6 @@ if (grep(/aggr/, @steps)){
 		}
 		close AGGR_CSV;
 		print JOBS_AGGR "cd $dir ; $exec aggr --id=$id --csv=$aggr_csv";
-#		warn ("cat $aggr_file | $Bin/../../../../polyscripts/system_utility/run_cluster.pl -name cellranger -cpu=$cpu");
-#		system ("cat $aggr_file | $Bin/../../../../polyscripts/system_utility/run_cluster.pl -name cellranger -cpu=$cpu") unless $no_exec;
 		warn ("cat $aggr_file | run_cluster.pl -cpu=$cpu");
 		system ("cat $aggr_file | run_cluster.pl -cpu=$cpu") unless $no_exec;
 		die("Error while running cellranger aggr") unless (-d $id);
@@ -909,7 +913,6 @@ if (grep(/aggr/, @steps)){
 		my $aggr_csv_vdj = $dir."/aggr_vdj.csv";
 		if (-e $aggr_csv_vdj) {
 			my $overwrite = prompt("'aggr_vdj.csv' already exists. Overwrite the file ?  ",-yes);
-#			print ("If 'aggr_vdj.csv' is completed, you can run 'echo \"cd $dir ; $exec aggr --id=$id\_VDJ --csv=$aggr_csv_vdj\" | $Bin/../../../../polyscripts/system_utility/run_cluster.pl -name cellranger -cpu=$cpu'") unless ($overwrite);
 			print ("If 'aggr_vdj.csv' is completed, you can run 'echo \"cd $dir ; $exec aggr --id=$id\_VDJ --csv=$aggr_csv_vdj\" | run_cluster.pl -cpu=$cpu'") unless ($overwrite);
 			print JOBS_AGGR "cd $dir ; $exec aggr --id=$id --csv=$aggr_csv_vdj" unless ($overwrite);
 			die("'$aggr_csv_vdj' already exists") unless ($overwrite);
@@ -923,7 +926,6 @@ if (grep(/aggr/, @steps)){
 		close (AGGR_CSV_VDJ);
 		print("--------------------\n");
 		print("Fill the 'donor' and 'origin' columns for each vdj sample in '$aggr_csv_vdj'.\n");
-#		print("Then run 'echo \"cd $dir && $exec aggr --id=$id --csv=$aggr_csv_vdj\" | $Bin/../../../../polyscripts/system_utility/run_cluster.pl -name cellranger -cpu=$cpu'\n");
 		print("Then run 'echo \"cd $dir && $exec aggr --id=$id --csv=$aggr_csv_vdj\" | run_cluster.pl -cpu=$cpu'\n");
 		print("Then make an archive: 'tar -czf $dir/$projectName\_aggr.tar.gz $dir/aggregation_*/web_summary.html $dir/aggregation_*/count/cloupe.cloupe $dir/aggregation_*/count/*_bc_matrix/* $dir/aggregation_*/*/vloupe.vloupe'\n\n");
 	}
@@ -952,7 +954,6 @@ if (grep(/aggr_vdj/, @steps)) {
 	my $aggr_csv_vdj = $dir."/aggr_vdj.csv";
 	if (-e $aggr_csv_vdj) {
 		my $overwrite = prompt("'aggr_vdj.csv' already exists. Overwrite the file ?  ",-yes);
-#		print ("If 'aggr_vdj.csv' is completed, you can run 'echo \"cd $dir ; $exec aggr --id=$id --csv=$aggr_csv_vdj\" | $Bin/../../../../polyscripts/system_utility/run_cluster.pl -name cellranger -cpu=$cpu'") unless ($overwrite);
 		print ("If 'aggr_vdj.csv' is completed, you can run 'echo \"cd $dir ; $exec aggr --id=$id --csv=$aggr_csv_vdj\" | run_cluster.pl -cpu=$cpu'") unless ($overwrite);
 		die("'$aggr_csv_vdj' already exists") unless ($overwrite);
 	}
@@ -967,7 +968,6 @@ if (grep(/aggr_vdj/, @steps)) {
 	close (AGGR_CSV_VDJ);
 	print "--------------------\n";
 	print "Fill the 'donor' and 'origin' columns for each vdj sample in '$dir$aggr_csv_vdj'.\n";
-#	print "Then run 'echo \"cd $dir ; $exec aggr --id=$id\_VDJ --csv=$aggr_csv_vdj\" | $Bin/../../../../polyscripts/system_utility/run_cluster.pl -name cellranger -cpu=$cpu'";
 	print "Then run 'echo \"cd $dir ; $exec aggr --id=$id\_VDJ --csv=$aggr_csv_vdj\" | run_cluster.pl -cpu=$cpu'";
 	print "Then make an archive: 'tar -czf $dir/$projectName\_aggr.tar.gz $dir/aggregation_*/web_summary.html $dir/aggregation_*/count/cloupe.cloupe $dir/aggregation_*/count/*_bc_matrix/* $dir/aggregation_*/*/vloupe.vloupe'";
 }

@@ -261,7 +261,7 @@ elprep5:/software/distrib/elprep5/elprep
 manta:/software/distrib/MANTA/manta-1.6.0.centos6_x86_64/bin/configManta.py
 
 #canvas 
-canvas:run_singularity.sh canvas.sif
+canvas:exec_singularity.sh canvas.sif dotnet /opt/canvas/Canvas-1.40.0.1613+master_x64/Canvas.dll
 
 #lumpy 
 lumpy:/software/distrib/miniconda3/bin/lumpyexpress
