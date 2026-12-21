@@ -10,6 +10,7 @@ pw:mypolyweb
 [polyweb_url]
 polyweb_OLD:archive/
 polyweb_NGS:NGS/
+igv_url:
 
 [dragen]
 ip:10.1.2.10
@@ -260,7 +261,7 @@ elprep5:/software/distrib/elprep5/elprep
 manta:/software/distrib/MANTA/manta-1.6.0.centos6_x86_64/bin/configManta.py
 
 #canvas 
-canvas:exec_singularity.sh canvas.sif
+canvas:run_singularity.sh canvas.sif
 
 #lumpy 
 lumpy:/software/distrib/miniconda3/bin/lumpyexpress

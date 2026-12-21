@@ -39,11 +39,13 @@ else {
 
 
 if ($project->getVersion() =~  /HG19/) {
-	$genome = 'hg19';
-	$genome_id = "HG19_MT";
-	$genome_name = "HG19_MT";
-	$fasta_url = "/NGS/genome/HG19_MT/fasta/all.fa";
-	$fasta_index_url = "/NGS/genome/HG19_MT/fasta/all.fa.fai";
+	$genome = lc($project->getVersion());
+	$genome_id = uc($project->getVersion());
+	$genome_name = uc($project->getVersion());
+	my $fasta_file = $project->getGenomeFasta();
+	$fasta_file =~ s/.+\/genome//;
+	$fasta_url = "/NGS/genome/".$fasta_file;
+	$fasta_index_url = "/NGS/genome/".$fasta_file.".fai";
 #	if ($project->gencode_version() ne '-1') {
 #		$gencode_name = 'Gencode-v'.$project->gencode_version();
 #		$gencode_url = "/NGS/repository/HG19/annotations/gencode.v".$project->gencode_version().'/gtf/';
@@ -68,11 +70,11 @@ else {
 	$genome_id = uc($project->getVersion());
 	$genome_name = uc($project->getVersion());
 	my $fasta_file = $project->getGenomeFasta();
+	$fasta_file =~ s/_MT//;
 	$fasta_file =~ s/.+\/genome//;
 	$fasta_url = "/NGS/genome/".$fasta_file;
 	$fasta_index_url = "/NGS/genome/".$fasta_file.".fai";
 }
-
 
 
 
