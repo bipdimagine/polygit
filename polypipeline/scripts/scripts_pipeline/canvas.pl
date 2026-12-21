@@ -45,16 +45,15 @@ my $tabix = $project->getSoftware('tabix');
 my $ref = $project->genomeFasta();
 my $patient = $project->getPatient($patient_name);
 my $bam = $patient->getBamFile() ;
-<<<<<<< HEAD
+
+
 my $dirout= $project->getCallingPipelineDir("canvas-".$patient->name.".".time);
 my $genome = $project->genomeFasta();
 my $blfile = "/data-pure/public-data/blacklist/blacklist.spectre.bed";
 my $ref_mask = "$dirout/mask.fa";
 warn "bedtools maskfasta -fi $genome -bed $blfile  -fo $ref_mask";
 system ("bedtools maskfasta -fi $genome -bed $blfile  -fo $ref_mask") unless -e $ref_mask;
-=======
-my $dirout = $project->getCallingPipelineDir("canvas-".$patient->name);
->>>>>>> branch 'duckdb' of https://github.com/bipdimagine/polygit.git
+
 if ($bam =~ /\.cram/){
  	#samtools view -b -T ref.fa -o output_bam.bam input_cram.cram
  	my $cram = $bam;
@@ -73,7 +72,6 @@ if (-e"$dd" ){
 }
 
 my $dir_canvas = $project->dirGenome()."/canvas/";
-my $genome = $project->genomeFasta();
 #dotnet /software/distrib/CANVAS/Canvas-1.40.0.1613+master_x64/Canvas.dll Germline-WGS --bam=/data-xfs/sequencing/ngs/NGS2019_2359/HG19c/align/bwa/DIN_DRI.bam 
 #-r /data-xfs/public-data/HG19/canvas/genome.fa -g /data-xfs/public-data/HG19/canvas --filter-bed=/data-xfs/public-data/HG19/canvas/filter13.bed -n toto -o toto --population-b-allele-vcf=/data-xfs/public-data/HG19/canvas/dbsnp.vcf --ploidy-vcf=./ploidy.vcf
 my $ploidy = "$dir_canvas/ploidy_sample_female.vcf";
