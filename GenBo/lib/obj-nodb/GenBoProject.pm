@@ -981,6 +981,8 @@ sub getFileName {
 		elsif ($step eq "featureCounts-exons") {
 			return $self->getCountingDir("featureCounts").$self->name.'.count.exons.txt';
 		}
+		elsif ($step eq "isoseq_cluster2") {
+			return $self->getAlignmentPipelineDir('$step').$self->name.'.clustered.bam';		}
 		
 		else {die("nothing konwn about $step ")};
 }

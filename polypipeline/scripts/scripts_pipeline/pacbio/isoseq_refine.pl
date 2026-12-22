@@ -29,13 +29,16 @@ my $patient			= $project->getPatient($patient_name);
 my $profile 		= $patient->getSampleProfile;
 my $capture_name	= $patient->getCapture->name;
 my $kit 			= $patient->getChemistry;
+my $bc1 			= $patient->barcode;
+my $bc2 			= $patient->barcode2;
 
 my $bam_in;
 if ($profile =~ /^singlecell/ or $capture_name eq 'transcriptome_10X') {
 	$bam_in = $project->getAlignmentPipelineDir('isoseq_tag') . $patient->name.'.flt.bam';
 }
 else {
-	$bam_in = $project->getAlignmentPipelineDir('lima_isoseq') . $patient->name.'.fl.5p--3p.bam'
+	$bam_in = $project->getAlignmentPipelineDir('lima_isoseq') . "$bc1.fl.${bc2}_5p--IsoSeqX_3p.bam";
+	$bam_in = $project->getAlignmentPipelineDir('lima_isoseq') . $patient->name.'.fl.5p--3p.bam' unless (-f $bam_in);
 }
 warn $bam_in;
 confess ("Error: Input bam '$bam_in' not found") unless (-f $bam_in);
@@ -67,7 +70,8 @@ if ($profile =~ /^singlecell/ or $capture_name eq 'transcriptome_10X') {
 	}
 }
 else {
-	$primers = $buffer->config_path('root','public_data')."pacbio/isoseq_primers.fa";
+	#$primers = $buffer->config_path('root','public_data')."pacbio/isoseq_primers.fa";
+	$primers = $buffer->config_path('root','public_data')."pacbio/IsoSeq_v2_primers_12.fasta";
 }
 confess("Error: '$primers' doesn't exists.") unless (-f $primers);
 
