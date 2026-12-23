@@ -1,80 +1,20 @@
+<!-- Tabulator -->
+<link href="https://unpkg.com/tabulator-tables@6.3.1/dist/css/tabulator.min.css" rel="stylesheet">
+<script src="https://unpkg.com/tabulator-tables@6.3.1/dist/js/tabulator.min.js"></script>
 
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="UTF-8">
-<title>offtarget sequences</title>
-
+<!-- Excel export -->
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/lucide@0.577.0/dist/umd/lucide.min.js"></script>
 <style>
 body {
     font-family: Arial, sans-serif;
     margin: 20px;
 }
 
-.table-container {
-    overflow-x: auto;
-}
-
-table {
-    border-collapse: collapse;
-    width: 100%;
-    font-size: 13px;
-}
-
-th, td {
-    border: 1px solid #ccc;
-    padding: 5px 8px;
-    text-align: center;
-    vertical-align: middle;
-}
-
-th {
-    background: #eee;
-    position: sticky;
-    top: 0;
-    z-index: 2;
-}
-
-.sequence-cell {
-    text-align: left;
-    white-space: nowrap;
-    font-family: monospace;
-}
-
 .sequence-line {
     line-height: 1.6;
-}
-
-.seq-diff {
-    color: #d62728;
-    font-weight: bold;
-    background: #ffe0e0;
-}
-
-.seq-ref {
-    color: #1b7f36;
-    font-weight: bold;
-    background: #e0f5e5;
-}
-
-.annotations {
-    text-align: left;
-    min-width: 200px;
-}
-
-#status {
-    margin-bottom: 10px;
-}
-.grna {
-    background-color: #dbeafe;
-}
-.pam {
-    background-color: #feeafe;
-}
-
-.seq-ref {
-    color: #d62728;
-    font-weight: bold;
+    white-space: nowrap;
+    font-family: monospace;
 }
 
 .seq-diff {
@@ -82,380 +22,880 @@ th {
     font-weight: bold;
     background-color: #ffe0e0;
 }
-th.sortable {
+
+.seq-ref {
+    color: #d62728;
+    font-weight: bold;
+    background-color: #ffe0e0;
+}
+
+.grna {
+    background-color: #dbeafe;
+}
+
+.pam {
+    background-color: #feeafe;
+}
+
+.annotations {
+    white-space: normal;
+    min-width: 200px;
+}
+
+#status {
+    margin-bottom: 10px;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.toolbar input {
+    padding: 9px 12px;
+    min-width: 260px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 13px;
+    outline: none;
+    background: white;
+}
+
+.toolbar input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59,130,246,0.12);
+}
+
+.toolbar button {
+    padding: 9px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: white;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
-    user-select: none;
+    transition: all 0.15s ease;
+}
+.toolbar button svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.8;
+}
+.toolbar button:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+}
+
+.toolbar button.active {
+    background: #2563eb;
+    color: white;
+    border-color: #2563eb;
+}
+
+.toolbar button.active:hover {
+    background: #1d4ed8;
+}
+
+.toolbar-separator {
+    width: 1px;
+    height: 30px;
+    background: #cbd5e1;
+    margin: 0 3px;
+}
+
+.toolbar .filter-label {
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+    margin-right: 2px;
+}
+
+.toolbar .secondary-button {
+    color: #64748b;
+}
+
+@media (max-width: 800px) {
+    .toolbar {
+        align-items: stretch;
+    }
+
+    .toolbar-group {
+        flex-wrap: wrap;
+    }
+
+    .toolbar input {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .toolbar-separator {
+        display: none;
+    }
+}
+#columnSelector {
+    display: none;
+    position: absolute;
+    z-index: 1000;
+    background: white;
+    border: 1px solid #ccc;
+    padding: 10px;
+    max-height: 400px;
+    overflow-y: auto;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+#columnSelector label {
+    display: block;
+    padding: 3px;
     white-space: nowrap;
 }
 
-th.sortable:hover {
-    background: #d6e4f0;
-}
-
-/* Indicateur de tri par défaut : deux petits triangles CSS */
-th.sortable::after {
-    content: "";
-    display: inline-block;
-    margin-left: 6px;
-    width: 0;
-    height: 0;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 4px solid #999;
-    border-bottom: 4px solid #999;
-    opacity: 0.7;
-}
-
-/* Tri croissant */
-th.sortable.sorted-asc::after {
-    border-top: 5px solid transparent;
-    border-bottom: 5px solid #333;
-    opacity: 1;
-}
-
-/* Tri décroissant */
-th.sortable.sorted-desc::after {
-    border-top: 5px solid #333;
-    border-bottom: 5px solid transparent;
-    opacity: 1;
+.table-container {
+    width: 100%;
 }
 </style>
-<script type="text/javascript" src="js/polyjs/include.polyviewer.js"></script>
-</head>
-
-<body>
 
 <h2>Offtarget Crispresso</h2>
 
 <div id="status">Loading...</div>
 
+<div class="toolbar">
+
+    <div class="toolbar-group">
+        <input id="globalSearch"
+               type="text"
+               placeholder="Search in all columns...">
+    </div>
+
+    <div class="toolbar-separator"></div>
+
+    <div class="toolbar-group">
+        <span class="filter-label">FILTERS</span>
+
+        <button id="filterStretch"
+                onclick="toggleSpecialFilter('stretch','filterStretch')">
+            <i data-lucide="scan-line"></i>
+            Stretch
+        </button>
+
+        <button id="filterCT"
+                onclick="toggleSpecialFilter('ct','filterCT')">
+            <i data-lucide="filter"></i>
+            C>T strict
+        </button>
+		<button id="filterQuality"
+			        onclick="toggleSpecialFilter('quality','filterQuality')">
+			    <i data-lucide="filter"></i>
+			    Quality
+			</button>
+		<button id="filterControl"
+		        onclick="toggleSpecialFilter('in_control','filterControl')">
+		    <i data-lucide="filter"></i>
+		    Not In Control
+		</button>
+		
+    </div>
+
+    <div class="toolbar-separator"></div>
+
+    <div class="toolbar-group">
+        <button onclick="exportExcel()">
+            <i data-lucide="file-spreadsheet"></i>
+            Excel
+        </button>
+
+        <button onclick="exportCSV()">
+            <i data-lucide="file-text"></i>
+            CSV
+        </button>
+    </div>
+
+    <div class="toolbar-separator"></div>
+
+    <div class="toolbar-group">
+        <button onclick="toggleColumnSelector()">
+            <i data-lucide="columns-3"></i>
+            Columns
+        </button>
+
+        <button class="secondary-button" onclick="clearFilters()">
+            <i data-lucide="rotate-ccw"></i>
+            Reset
+        </button>
+    </div>
+
+</div>
+
+<div id="columnSelector"></div>
+
 <div class="table-container">
-<table id="resultTable">
-    <thead></thead>
-    <tbody></tbody>
-</table>
+    <div id="resultTable"></div>
 </div>
 
 <script>
 
+	lucide.createIcons();
+	let specialFilters = {
+	    stretch: false,
+	    ct: false,
+		in_control: false,
+		quality:false
+	};
+	
+	// --------------------------------------------------
+	// Special filters
+	// --------------------------------------------------
 
-	function escapeHTML(str) {
-	    return String(str ?? '').replace(/[&<>"']/g, function(c) {
-	        return {
-	            '&': '&amp;',
-	            '<': '&lt;',
-	            '>': '&gt;',
-	            '"': '&quot;',
-	            "'": '&#39;'
-	        }[c];
+	function hasEvent(value) {
+	    return value !== null &&
+	           value !== undefined &&
+	           value !== false &&
+	           value !== 0 &&
+	           value !== "0" &&
+	           value !== "";
+	}
+
+
+	function toggleSpecialFilter(type, bt_name) {
+
+	    specialFilters[type] = !specialFilters[type];
+		
+	    const button = document.getElementById(
+	        bt_name
+	    );
+	    button.classList.toggle("active", specialFilters[bt_name]);
+	    applyFilters();
+	}
+
+
+	function applyFilters() {
+
+	    const search = document
+	        .getElementById("globalSearch")
+	        .value.toLowerCase();
+
+	    if (!search && !specialFilters.stretch && !specialFilters.ct && !specialFilters.in_control && !specialFilters.quality) {
+	        table.clearFilter();
+	        return;
+	    }
+		
+	    table.setFilter(function(data) {
+
+	        // Global search
+	        const searchOK = !search ||
+	            Object.values(data).some(value =>
+	                String(value ?? "").toLowerCase().includes(search)
+	            );
+
+	        // Deletion in a stretch
+	        const stretchOK = !specialFilters.stretch ||
+	            hasEvent(data.stretch) == 0;
+
+	        // Strict C>T
+	        const ctOK = !specialFilters.ct ||
+	            hasEvent(data.ct);
+			const controlOK = !specialFilters.in_control ||
+					            hasEvent(data.in_control) == 0;
+			const controlQuality = !specialFilters.quality ||
+											            hasEvent(data.quality) == 1;
+									
+	        return searchOK && stretchOK && ctOK && controlOK && controlQuality;
+
 	    });
 	}
+	
+	// --------------------------------------------------
+// Escape HTML
+// --------------------------------------------------
 
-	// Compare reference and sequence position by position
-	function compareSequences(reference, sequence, grnaStart = 12, grnaLength = 20) {
 
-	    reference = String(reference || '');
-	    sequence = String(sequence || '');
 
-	    let refHTML = '';
-	    let seqHTML = '';
+function escapeHTML(str) {
+    return String(str ?? '').replace(/[&<>"']/g, function(c) {
+        return {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[c];
+    });
+}
 
-	    const maxLength = Math.max(reference.length, sequence.length);
 
-	    for (let i = 0; i < maxLength; i++) {
+// --------------------------------------------------
+// Compare reference and sequence
+// --------------------------------------------------
 
-	        const r = reference[i] || '-';
-	        const s = sequence[i] || '-';
+function compareSequences(reference, sequence, grnaStart = 12, grnaLength = 20) {
+
+    reference = String(reference || '');
+    sequence = String(sequence || '');
+
+    let refHTML = '';
+    let seqHTML = '';
+
+    const maxLength = Math.max(reference.length, sequence.length);
+
+    for (let i = 0; i < maxLength; i++) {
+
+        const r = reference[i] || '-';
+        const s = sequence[i] || '-';
+
+        const inGuide = i >= grnaStart - 1 &&
+                        i < grnaStart - 1 + grnaLength;
+
+        const inPam = i >= grnaStart - 1 + grnaLength &&
+                      i < grnaStart - 1 + grnaLength + 3;
+
+        const different = r !== s;
+
+        let refClass = '';
+        let seqClass = '';
+
+        if (inPam) {
+            refClass += ' pam';
+            seqClass += ' pam';
+        }
+
+        if (inGuide) {
+            refClass += ' grna';
+            seqClass += ' grna';
+        }
+
+        if (different) {
+            refClass += ' seq-ref';
+            seqClass += ' seq-diff';
+        }
+
+        refHTML += `<span class="${refClass.trim()}">${escapeHTML(r)}</span>`;
+        seqHTML += `<span class="${seqClass.trim()}">${escapeHTML(s)}</span>`;
+    }
+
+    return `
+        <div class="sequence-line">
+            <b>Ref:</b> ${refHTML}
+        </div>
+        <div class="sequence-line">
+            <b>Seq:</b> ${seqHTML}
+        </div>
+    `;
+}
+
+
+// --------------------------------------------------
+// Global variables
+// --------------------------------------------------
+
+let table;
+let patientsList = [];
+let tableColumns = [];
+
+
+// --------------------------------------------------
+// Generate columns
+// --------------------------------------------------
+
+function generateColumns(patients) {
+
+    const columns = [
+
+        {
+            title: "chr",
+            field: "chr",
+            width: 90,
+            frozen: true,
+            headerFilter: "input",
+            sorter: "string"
+        },
+
+        {
+            title: "start",
+            field: "start",
+            sorter: "number",
+            headerFilter: "input",
+            width: 110
+        },
+
+        {
+            title: "end",
+            field: "end",
+            sorter: "number",
+            headerFilter: "input",
+            width: 110
+        },
+
+        {
+            title: "strand",
+            field: "strand",
+            width: 80,
+            headerFilter: "select",
+            headerFilterParams: {
+                values: {
+                    "": "All",
+                    "+": "+",
+                    "-": "-"
+                }
+            }
+        },
+
+        {
+            title: "gRNA",
+            field: "grna",
+            headerFilter: "input",
+            width: 220
+        },
+
+        {
+            title: "nb_sample",
+            field: "nb_sample",
+            sorter: "number",
+            headerFilter: "input",
+            width: 100
+        },
+		{
+		    title: "diff",
+		    field: "diff",
+		    width: 50
+		},
+		{
+			title: "score1",
+			field: "score1",
+			width: 75
+			},
+		{
+			title: "score2",
+			field: "score2",
+			width: 75
+			},
+		
+        {
+            title: "UCSC",
+            field: "ucsc",
+            formatter: "link",
+            formatterParams: {
+                label: "UCSC",
+                target: "_blank"
+				}
+            },
+			{
+			  title: "IGV",
+			          field: "igv",
+			          formatter: "link",
+			          formatterParams: {
+			              label: "IGV",
+			              target: "_blank"
+			          },
+            headerSort: false,
+            width: 80
+        }
+    ];
+
+
+    // ----------------------------------------------
+    // Patient columns
+    // ----------------------------------------------
+
+    patients.forEach((patient, index) => {
+		console.log(patient);
+        columns.push({
+
+            title: patient,
+
+            field: "patient_" + index,
+
+            width: 130,
+
+            headerFilter: "select",
+
+            headerFilterParams: {
+                values: {
+                    "": "All",
+                    "MODIFIED": "MODIFIED",
+                    "UNMODIFIED": "UNMODIFIED"
+                }
+            },
+
+            formatter: function(cell) {
+
+                const value = cell.getValue();
+
+                if (value === "MODIFIED") {
+                    return "<span style='color:#d62728;font-weight:bold'>MODIFIED</span>";
+                }
+
+                if (value === "UNMODIFIED") {
+                    return "<span style='color:#228833'>UNMODIFIED</span>";
+                }
+
+                return escapeHTML(value);
+            }
+        });
+
+    });
+
+
+    // ----------------------------------------------
+    // del / ins / sub / sequences / annotations
+    // ----------------------------------------------
+
+    columns.push(
+
+        {
+            title: "del",
+            field: "del",
+            sorter: "number",
+            headerFilter: "input",
+            width: 70
+        },
+
+        {
+            title: "ins",
+            field: "ins",
+            sorter: "number",
+            headerFilter: "input",
+            width: 70
+        },
+
+        {
+            title: "sub",
+            field: "sub",
+            sorter: "number",
+            headerFilter: "input",
+            width: 70
+        },
+		{
+		           title: "C>T",
+		           field: "ct",
+		           sorter: "number",
+		           headerFilter: "input",
+		           width: 70
+		       },
+			 {
+			   	   title: "A>G",
+				   field: "ag",
+				   sorter: "number",
+			   	   headerFilter: "input",
+			   	   width: 70
+		},
+
+        {
+            title: "Reference / Sequence",
+            field: "sequence",
+            formatter: function(cell) {
+
+                const row = cell.getRow().getData();
+
+                return compareSequences(
+                    row.reference,
+                    row.sequence
+                );
+            },
+            headerSort: false,
+            width: 200
+        },
+
+        {
+            title: "Annotations",
+            field: "annotations",
+            formatter: "textarea",
+            headerFilter: "input",
+            width: 250
+        }
+
+    );
+
+
+    return columns;
+}
+
+
+// --------------------------------------------------
+// Generate table
+// --------------------------------------------------
+
+function generateTable(data) {
+
+    patientsList = data.patients || [];
+
+    const rows = data.rows || [];
+
+
+    // ----------------------------------------------
+    // Transform data for Tabulator
+    // ----------------------------------------------
 
-	        const inGuide = i >= grnaStart - 1 &&
-	                        i < grnaStart - 1 + grnaLength;
+    const tableData = rows.map(row => {
 
-	        const inPam = i >= grnaStart - 1 + grnaLength &&
-	                      i < grnaStart - 1 + grnaLength + 3;
+        const ucscUrl =
+            'https://genome.ucsc.edu/cgi-bin/hgTracks?db=' +
+            encodeURIComponent(row.genome) +
+            '&position=' +
+            encodeURIComponent(row.chr + ':' + row.start + '-' + row.end);
+			const igv = window.location.origin + "/cgi-bin/polymorphism-cgi/validation_variation/igv_web.pl?position=" + row.chr + ':' + row.start + '-' + row.end + "&project=" +  encodeURIComponent(PROJECT) + "&patients=" + row.samples;
+			          
 
-	        const different = r !== s;
+        const newRow = {
+            ...row,
+            ucsc: ucscUrl,
+			igv:igv
+        };
 
-	        let refClass = '';
-	        let seqClass = '';
 
-	        if (inPam) {
-	            refClass += ' pam';
-	            seqClass += ' pam';
-	        }
+        // Add patients as separate columns
 
-	        if (inGuide) {
-	            refClass += ' grna';
-	            seqClass += ' grna';
-	        }
-
-	        if (different) {
-	            refClass += ' seq-ref';
-	            seqClass += ' seq-diff';
-	        }
-
-	        refHTML += `<span class="${refClass.trim()}">${escapeHTML(r)}</span>`;
-	        seqHTML += `<span class="${seqClass.trim()}">${escapeHTML(s)}</span>`;
-	    }
-
-	    return `
-	        <div class="sequence-line">
-	            <b>Ref:</b> ${refHTML}
-	        </div>
-	        <div class="sequence-line">
-	            <b>Seq:</b> ${seqHTML}
-	        </div>
-	    `;
-	}
-
-
-	// Data and sorting state
-	let originalRows = [];
-	let patientsList = [];
-
-	let sortColumn = null;
-	let sortDirection = 1;
+        (row.patients || []).forEach((value, index) => {
 
-
-	// Generate table header
-	function generateHeader(patients) {
+            newRow["patient_" + index] = value;
 
-	    const thead = document.querySelector('#resultTable thead');
-
-	    let header = `
-	        <tr>
-	            <th class="sortable" data-column="chr">chr</th>
-	            <th class="sortable" data-column="start">start</th>
-	            <th class="sortable" data-column="end">end</th>
-	            <th class="sortable" data-column="strand">strand</th>
-	            <th class="sortable" data-column="grna">grna</th>
-	            <th class="sortable" data-column="nb_sample">nb_sample</th>
-	            <th>UCSC</th>
-	    `;
-
-	    patients.forEach((patient, index) => {
-	        header += `
-	            <th class="sortable" data-column="patient_${index}">
-	                ${escapeHTML(patient)}
-	            </th>
-	        `;
-	    });
-
-	    header += `
-	        <th class="sortable" data-column="sequence">
-	            reference / sequence
-	        </th>
-	        <th class="sortable" data-column="annotations">
-	            annotations
-	        </th>
-	        </tr>
-	    `;
+        });
 
-	    thead.innerHTML = header;
-	}
 
+        return newRow;
 
-	// Display rows
-	function displayRows(rows) {
+    });
 
-	    const tbody = document.querySelector('#resultTable tbody');
 
-	    tbody.innerHTML = '';
+    tableColumns = generateColumns(patientsList);
 
-	    rows.forEach(row => {
 
-	        let html = `
-	            <tr>
-	                <td>${escapeHTML(row.chr)}</td>
-	                <td>${escapeHTML(row.start)}</td>
-	                <td>${escapeHTML(row.end)}</td>
-	                <td>${escapeHTML(row.strand)}</td>
-	                <td>${escapeHTML(row.grna)}</td>
-	                <td>${escapeHTML(row.nb_sample)}</td>
-	        `;
+    // ----------------------------------------------
+    // Initialize Tabulator
+    // ----------------------------------------------
 
-	        const ucscUrl =
-	            'https://genome.ucsc.edu/cgi-bin/hgTracks?db=' +
-	            encodeURIComponent(row.genome) +
-	            '&position=' +
-	            encodeURIComponent(row.chr + ':' + row.start + '-' + row.end);
+    table = new Tabulator("#resultTable", {
 
-	        html += `
-	            <td>
-	                <a href="${ucscUrl}" target="_blank" rel="noopener">
-	                    UCSC
-	                </a>
-	            </td>
-	        `;
+        data: tableData,
 
-	        (row.patients || []).forEach(value => {
-	            html += `<td>${escapeHTML(value)}</td>`;
-	        });
-
-	        html += `
-	            <td class="sequence-cell">
-	                ${compareSequences(row.reference, row.sequence)}
-	            </td>
-	            <td class="annotations">
-	                ${escapeHTML(row.annotations)}
-	            </td>
-	        `;
-
-	        html += '</tr>';
+        columns: tableColumns,
 
-	        tbody.insertAdjacentHTML('beforeend', html);
-	    });
-
-	    document.getElementById('status').textContent =
-	        rows.length + ' sequences found';
-	}
-
-
-	// Get value used for sorting
-	function getSortValue(row, column) {
-
-	    if (column === 'chr') {
-	        return row.chr;
-	    }
+        layout: "fitData",
 
-	    if (column === 'start') {
-	        return Number(row.start);
-	    }
+        height: "75vh",
 
-	    if (column === 'end') {
-	        return Number(row.end);
-	    }
+        pagination: true,
 
-	    if (column === 'nb_sample') {
-	        return Number(row.nb_sample);
-	    }
+        paginationSize: 50,
 
-	    if (column === 'strand') {
-	        return row.strand;
-	    }
+        paginationSizeSelector: [25, 50, 100, 250],
 
-	    if (column === 'grna') {
-	        return row.grna;
-	    }
+        movableColumns: true,
 
-	    if (column === 'sequence') {
-	        return row.sequence;
-	    }
+        columnDefaults: {
+            resizable: true
+        },
 
-	    if (column === 'annotations') {
-	        return row.annotations;
-	    }
+        initialSort: [
+            { column: "chr", dir: "asc" },
+            { column: "start", dir: "asc" }
+        ],
 
-	    // Patient columns
-	    if (column.startsWith('patient_')) {
+        persistence: {
+            sort: true,
+            filter: true,
+          //  columns: true
+        },
 
-	        const index = Number(column.replace('patient_', ''));
+        persistenceID: "crispr_offtarget_table"
 
-	        return (row.patients || [])[index] ?? '';
-	    }
+    });
 
-	    return '';
-	}
 
+    document.getElementById("status").textContent =
+        tableData.length + " sequences found";
 
-	// Sort data
-	function sortRows(column) {
 
-	    // Clicking the same column reverses the order
-	    if (sortColumn === column) {
-	        sortDirection *= -1;
-	    } else {
-	        sortColumn = column;
-	        sortDirection = 1;
-	    }
+    // Build column visibility selector
 
-	    const sortedRows = [...originalRows].sort((a, b) => {
+    buildColumnSelector();
 
-	        let valueA = getSortValue(a, column);
-	        let valueB = getSortValue(b, column);
+}
 
-	        // Numeric sorting
-	        if (
-	            ['start', 'end', 'nb_sample'].includes(column) &&
-	            !isNaN(valueA) &&
-	            !isNaN(valueB)
-	        ) {
-	            return (valueA - valueB) * sortDirection;
-	        }
 
-	        // Natural sorting: chr2 before chr10, etc.
-	        return String(valueA ?? '').localeCompare(
-	            String(valueB ?? ''),
-	            'fr',
-	            {
-	                numeric: true,
-	                sensitivity: 'base'
-	            }
-	        ) * sortDirection;
-	    });
+// --------------------------------------------------
+// Column selector
+// --------------------------------------------------
 
-	    displayRows(sortedRows);
+function buildColumnSelector() {
 
-		// Update sorting indicators
-		document.querySelectorAll('#resultTable th.sortable').forEach(th => {
+    const selector = document.getElementById("columnSelector");
 
-		    th.classList.remove('sorted-asc', 'sorted-desc');
+    selector.innerHTML = "";
 
-		    if (th.dataset.column === sortColumn) {
-		        th.classList.add(
-		            sortDirection === 1 ? 'sorted-asc' : 'sorted-desc'
-		        );
-		    }
-		});
-	}
 
-	// Generate complete table
-	function generateTable(data) {
+    const title = document.createElement("b");
 
-	    patientsList = data.patients || [];
-	    originalRows = data.rows || [];
+    title.textContent = "Visible columns";
 
-	    generateHeader(patientsList);
+    selector.appendChild(title);
 
-	    displayRows(originalRows);
 
-	    // Click on headers to sort
-	    document.querySelector('#resultTable thead').onclick = function(event) {
+    const columns = table.getColumns();
 
-	        const th = event.target.closest('th.sortable');
 
-	        if (!th) return;
+    columns.forEach(column => {
 
-	        sortRows(th.dataset.column);
-	    };
+        const field = column.getField();
 
-	    document.getElementById('status').textContent =
-	        originalRows.length + ' sequences found';
-	}
+        if (!field) return;
 
 
-	// Load data from Perl script
-	const params = new URLSearchParams(window.location.search);
+        const label = document.createElement("label");
 
-	PROJECT = params.get("project");
+        const checkbox = document.createElement("input");
 
-	const url = url_path +
-	    'validation_variation/offtarget.pl?project=' +
-	    encodeURIComponent(PROJECT);
+        checkbox.type = "checkbox";
 
-	fetch(url)
-	    .then(response => {
-	        if (!response.ok) {
-	            throw new Error('HTTP error ' + response.status);
-	        }
-	        return response.json();
-	    })
-	    .then(data => generateTable(data))
-	    .catch(error => {
-	        document.getElementById('status').textContent =
-	            'Error loading data: ' + error;
-	    });
+        checkbox.checked = column.isVisible();
 
-	</script>
 
-</body>
-</html>
+        checkbox.onchange = function() {
+
+            if (this.checked) {
+                column.show();
+            } else {
+                column.hide();
+            }
+
+        };
+
+
+        label.appendChild(checkbox);
+
+        label.appendChild(
+            document.createTextNode(" " + column.getDefinition().title)
+        );
+
+
+        selector.appendChild(label);
+
+    });
+
+}
+
+
+// --------------------------------------------------
+// Toggle column selector
+// --------------------------------------------------
+
+function toggleColumnSelector() {
+
+    const selector = document.getElementById("columnSelector");
+
+    selector.style.display =
+        selector.style.display === "block" ? "none" : "block";
+
+}
+
+
+// --------------------------------------------------
+// Global search
+// --------------------------------------------------
+
+
+document.getElementById("globalSearch").addEventListener("input", function() {
+    applyFilters();
+});
+
+
+
+
+// --------------------------------------------------
+// Clear filters
+// --------------------------------------------------
+
+function clearFilters() {
+
+    document.getElementById("globalSearch").value = "";
+
+    specialFilters.stretch = false;
+    specialFilters.ct = false;
+
+    document.getElementById("filterStretch").classList.remove("active");
+    document.getElementById("filterCT").classList.remove("active");
+
+    table.clearFilter(true);
+}
+
+// --------------------------------------------------
+// Export Excel
+// --------------------------------------------------
+
+function exportExcel() {
+
+    table.download("xlsx", "Offtarget_CRISPResso.xlsx", {
+
+        sheetName: "Offtarget"
+
+    });
+
+}
+
+
+// --------------------------------------------------
+// Export CSV
+// --------------------------------------------------
+
+function exportCSV() {
+
+    table.download("csv", "Offtarget_CRISPResso.csv", {
+
+        delimiter: ";",
+
+        bom: true
+
+    });
+
+}
+
+
+// --------------------------------------------------
+// Fetch data from Perl
+// --------------------------------------------------
+
+const params = new URLSearchParams(window.location.search);
+
+PROJECT = params.get("project");
+
+
+const url = 'https://www.polyweb.fr/cgi-bin/pnitschk/polymorphism-cgi/' +
+    'validation_variation/offtarget.pl?project=' +
+    encodeURIComponent(PROJECT);
+
+
+fetch(url)
+
+    .then(response => {
+
+        if (!response.ok) {
+            throw new Error('HTTP error ' + response.status);
+        }
+
+        return response.json();
+
+    })
+
+    .then(data => generateTable(data))
+
+    .catch(error => {
+
+        document.getElementById("status").textContent =
+            "Error loading data: " + error;
+
+    });
+
+</script>
