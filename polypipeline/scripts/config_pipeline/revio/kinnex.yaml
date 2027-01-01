@@ -2,18 +2,19 @@ steps:
   - skera
   - lima
   - isoseq_refine
-  - isoseq_cluster2
-  - pbmm2
+#  - isoseq_cluster2
+#  - pbmm2
 
 
 project_steps:
+  - isoseq_cluster2
 	
 
 scripts:
   skera:
     script: "pacbio/skera.pl"
 
-  lima:
+  lima_isoseq:
     script: "pacbio/lima_isoseq.pl"
     previous: skera
 

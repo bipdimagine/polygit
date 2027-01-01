@@ -380,29 +380,44 @@ if ($region or $only_genes) {
 				print '.only_region.chr'.$chr_filter.'.';
 				$dejavu_variants->{only_chromosome} = $chr_filter;
 				my ($sql_pos, @list_sql_pos, $found_pos);
+				my @tuples;
 				foreach my $interval (@$list_this_region) {
 					my ($start_filter, $end_filter) = split('-', $interval);
 					$end_filter = $start_filter +1 if not $end_filter;
 					push(@list_sql_pos, "pos38 BETWEEN $start_filter AND $end_filter");
+					push @tuples, "('$chr_filter', $start_filter, $end_filter)";
 					$found_pos++;
 				}
 				if ($found_pos) {
 					$sql_pos = join(' OR ', @list_sql_pos).' AND ';
 				}
+				my $values_sql = join(",\n        ", @tuples);
 				my $i = 0;
 				my @list_sql_parquets = @{$dejavu_variants->list_sql_projects_parquet()};
 				foreach my $sql_parquets (@list_sql_parquets) {
 					print '.';
 					my $duckdb = $dejavu_variants->buffer->software('duckdb');
 					my $this_fork = $dejavu_variants->fork();
+					
 					my $sql = "
 						PRAGMA threads=$fork_sql;
-						WITH base AS ( SELECT project, chr38, pos38, allele, he, ho FROM $sql_parquets WHERE $sql_pos concat(chr38)='$chr_filter'),
+						CREATE TEMP TABLE intervals AS
+						SELECT * FROM ( VALUES $values_sql ) AS t(chr, start_pos, end_pos);
+						WITH base AS (
+						    SELECT 
+						        p.project, p.chr38, p.pos38, p.allele, p.he, p.ho
+						    FROM $sql_parquets p
+						    WHERE p.chr38 = '$chr_filter'
+						      AND EXISTS (
+						          SELECT 1 
+						          FROM intervals i
+						          WHERE p.pos38 >= i.start_pos 
+						            AND p.pos38 <= i.end_pos
+						      )
+						),
 						agg AS (
 						    SELECT 
-						        chr38, pos38, allele,
-						        SUM(he) AS sum_he,
-						        SUM(ho) AS sum_ho
+						        chr38, pos38, allele, SUM(he) AS sum_he, SUM(ho) AS sum_ho
 						    FROM base
 						    GROUP BY chr38, pos38, allele
 						    HAVING (SUM(he) + SUM(ho)) <= $max_dejavu AND SUM(ho) <= $max_dejavu_ho
@@ -411,8 +426,14 @@ if ($region or $only_genes) {
 						    b.project, b.chr38, b.pos38, b.allele, b.he, b.ho
 						FROM base b
 						JOIN agg USING (chr38, pos38, allele);
+					
 					";
-					open(my $fh, "-|", "$duckdb -csv -c \"$sql\"") or die "duckdb failed";
+					
+					use IPC::Open2;
+					my $pid = open2(my $fh, my $fh_in, "$duckdb -csv");
+					print $fh_in $sql;
+					close $fh_in; # Déclenche l'exécution dans DuckDB
+
 					while (my $line = <$fh>) {
 					    chomp $line;
 					    my ($project_id,$this_chr38,$this_pos38,$allele,$he,$ho) = split(/,/, $line);
@@ -684,7 +705,7 @@ if ($nb_genes > 0 and $nb_var > 0) {
 	print '.xls.prepare.';
 	($hash_session_global->{hash_variants_global}, $hash_session_global->{hash_specific_infos}->{datas}->{projects_patients_infos}) = return_hashes_variants_in_session_export($dejavu_variants, $hGenes, $hVariantsDetails);
 	print '.session.'; 
-	$export_session_id = $dejavu_variants->xls_export_session->save_with_storable($hash_session_global);
+	$export_session_id = $dejavu_variants->xls_export_session->save_with_sereal($hash_session_global);
 	undef $hash_session_global;
 	undef $hVariantsDetails;
 	undef $hGenes;
@@ -1150,7 +1171,7 @@ sub launch_ncboost {
 					WITH b_filtered AS (
 					    SELECT pos38
 					    FROM $sql_parquets
-					    WHERE concat(chr38) = '$chr_id'
+					    WHERE chr38 = CAST('$chr_id' AS VARCHAR)
 					      AND max_ratio > 0
 					      AND allele IN ('A','T','C','G')
 					    GROUP BY pos38

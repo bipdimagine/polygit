@@ -14,6 +14,8 @@ use Compress::Snappy;
 use Storable qw(store retrieve freeze dclone thaw);
 use session_export;
 use Storable qw(store retrieve);
+use Sereal::Encoder qw(sereal_encode_with_object);
+use Sereal::Decoder qw(sereal_decode_with_object);
 
 
 has only_main_transcripts => (
@@ -1321,6 +1323,53 @@ sub load {
 	$self->{hash_cnvs_global} = $session->load_compress('hash_cnvs_global');
 	$self->{hash_junctions_global} = $session->load_compress('hash_junctions_global');
 	$self->{hash_specific_infos} = $session->load_compress('hash_specific_infos');
+}
+
+
+my $encoder = Sereal::Encoder->new({
+    snappy_incr => 1, 
+});
+
+sub save_with_sereal {
+    my ($self, $h_res_global) = @_;
+    my $session = new session_export();
+    $session->save('xls_title', $self->title_page());
+    my $session_id = $session->session_id();
+    my $file_store = $session->tmp_dir().'/'.$session_id.'.srl';
+    open(my $fh, '>:raw', $file_store) or die "Cannot open $file_store: $!";
+    print $fh sereal_encode_with_object($encoder, $h_res_global);
+    close($fh);
+
+    $session->save('storable_file', $file_store);
+    return $session_id;
+}
+
+my $sereal_decoder = Sereal::Decoder->new();
+
+sub load_with_sereal {
+	my ( $self, $sid ) = @_;
+	my $session = new session_export();
+	$session->load_session( $sid );
+	$self->{title_page} = $session->load('xls_title');
+	my $file_store = $session->load('storable_file');
+	my $h_res_global;
+	if ($file_store =~ /\.srl$/) {
+		open(my $fh, '<:raw', $file_store) or die "Cannot open $file_store: $!";
+		local $/; # Slurp mode : lit tout le fichier en une seule opération I/O
+		my $raw_data = <$fh>;
+		close($fh);
+
+		$h_res_global = sereal_decode_with_object($sereal_decoder, $raw_data);
+	}
+	else {
+		# Fallback pour les anciennes sessions enregistrées avec Storable (.bin)
+		$h_res_global = retrieve($file_store);
+	}
+
+	$self->{hash_variants_global}  = $h_res_global->{'hash_variants_global'}  if exists $h_res_global->{'hash_variants_global'};
+	$self->{hash_cnvs_global}      = $h_res_global->{'hash_cnvs_global'}      if exists $h_res_global->{'hash_cnvs_global'};
+	$self->{hash_junctions_global} = $h_res_global->{'hash_junctions_global'} if exists $h_res_global->{'hash_junctions_global'};
+	$self->{hash_specific_infos}   = $h_res_global->{'hash_specific_infos'}   if exists $h_res_global->{'hash_specific_infos'};
 }
 
 sub save_with_storable {

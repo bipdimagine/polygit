@@ -63,7 +63,7 @@ $hash->{project}->{gencode}->{rds} = $project->rds_gencode_file();
 $hash->{softwares}->{samtools} = $project->getSoftware('samtools');
 $hash->{softwares}->{sambamba} = $project->getSoftware('sambamba');
 $hash->{softwares}->{bedtools} = $project->getSoftware('bedtools');
-$hash->{softwares}->{picard} = $project->getSoftware('picard');
+$hash->{softwares}->{picard} = "'".$project->getSoftware('picard')."'";
 
 # POLYRNASEQSEA PATHS
 $hash->{rnaseqseapaths}->{script} = "$Bin/junctions/RNAseqSEA_capt_js_dev.r";
