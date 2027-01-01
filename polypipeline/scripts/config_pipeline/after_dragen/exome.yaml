@@ -40,5 +40,9 @@ scripts:
 
     previous: binary_depth
 	
+deepvariant_denovo:
 
+    script: deepvariant/deepvariant_denovo.pl
+
+    previous: deepvariant
 	

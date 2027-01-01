@@ -2542,7 +2542,7 @@ has _genomeFasta => (
 	reader  => 'getGenomeFasta',
 	default => sub {
 		my $self = shift;
-
+		
 		my $f = $self->dirGenome() . "/fasta/all.fa";
 		$f =~ s/\/+\//\//;
 		confess($f) unless -e $f;
@@ -4545,6 +4545,10 @@ sub makePath {
 sub getAlignmentUrl {
 	my ( $self, $method_name ) = @_;
 	my $path;
+	#my $url =  $self->buffer->igv_url;
+	
+	#$path = $url."/NGS/".$self->name."/".$self->genome_version."/align/".$method_name.'/';
+
 	$path .= 'https://'.$ENV{HTTP_HOST} if $ENV{HTTP_HOST};
 	$path .= "/NGS/".$self->name."/".$self->genome_version."/align/".$method_name.'/';
 	return $path;
@@ -6030,6 +6034,20 @@ sub getCacheDir {
 	system( "chmod a+rwx " . $self->{cache_dir} );
 	return $self->{cache_dir};
 }
+has getCacheTracking => (
+	is      => 'ro',
+	lazy    => 1,
+	default => sub {
+		my $self = shift;
+		my $dir_root = $self->getCacheDir();
+		my $dir = $dir_root."/tracking/";
+		unless (-d $dir){
+			system( "mkdir  " . $dir );
+			system( "chmod a+rwx " . $dir );
+		}
+		return $dir;
+	},
+);
 
 has getCacheCNV => (
 	is      => 'ro',

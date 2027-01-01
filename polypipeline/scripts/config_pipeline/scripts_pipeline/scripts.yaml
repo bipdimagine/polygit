@@ -1,0 +1,33 @@
+deepvariant:
+  script: deepvariant/deepvariant.pl
+
+freebayes_1p:
+  script: caaling_panel.pl -method=1p_freebayes
+
+mutect-mt:
+  script: gatk-4/mutect-mt.pl  
+  
+binary_depth:
+  script: coverage_genome.pl
+
+coverage:
+  script: coverage.pl
+  previous: binary_depth
+
+melt:
+  script: melt/melt.pl
+
+wisecondor:
+  script: wisecondor/wisecondor.pl
+
+dude:
+  script: dude/dude.pl
+  previous: binary_depth
+
+deepvariant_denovo:
+  script: deepvariant/deepvariant_denovo.pl
+  previous: deepvariant
+
+calling_wisecondor:
+  script: wisecondor/calling_wisecondor.pl
+  previous: wisecondor

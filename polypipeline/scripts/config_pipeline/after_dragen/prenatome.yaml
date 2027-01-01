@@ -1,0 +1,9 @@
+steps:
+
+  - binary_depth
+
+  - deepvariant
+
+  - melt
+  
+  - p1_freebayes 

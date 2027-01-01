@@ -43,7 +43,11 @@ foreach my $project_name (split(",",$arg_project_name)) {
 	my $stforce;
 	my $hids;
 	my $yaml;
-	if ($project->isGenome){
+	if ($project->validation_db() eq "prenatome"){
+			$yaml = "$Bin/scripts/config_pipeline/${pipeline_name}/prenatome.yaml";
+			die("$yaml not found") unless -e $yaml;
+	}
+	elsif ($project->isGenome){
 		$yaml = "$Bin/scripts/config_pipeline/${pipeline_name}/genome.yaml";
 		die("$yaml not found") unless -e $yaml;
 	}
@@ -76,8 +80,18 @@ foreach my $project_name (split(",",$arg_project_name)) {
 	my @steps = @{$config->{steps}};
 	my @project_steps = ();
 	@project_steps = @{$config->{project_steps}} if $config->{project_steps};
-	my $scripts = $config->{scripts};
-	warn Dumper $scripts;
+	
+	my $scripts;
+	if (-e "$Bin/scripts/config_pipeline/scripts_pipeline/scripts.yaml"){
+		 $scripts =  LoadFile( "$Bin/scripts/config_pipeline/scripts_pipeline/scripts.yaml");
+	}
+	elsif (exists $config->{scripts}){
+		 $scripts = delete $config->{scripts}
+	}
+	else {
+		die("can't find scripts definition ");
+	}
+	
 	my $run; 
 	foreach my $patient (@patients) {
 		
